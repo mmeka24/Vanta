@@ -18,21 +18,19 @@ Before making changes, read:
 
 ## Architecture invariants
 
-- Live and replay modes use the same engine logic.
-- Only the engine thread may mutate trading state.
-- Prices and money use fixed-point integers, never floating point.
-- Strategy produces proposals but cannot submit orders.
-- Every proposal must pass through the risk manager.
-- External time must enter through the Clock interface.
-- Replay must never make network requests.
-- Simulated fills cannot use events received before an order.
-- Deterministic inputs must produce deterministic outputs.
+- The recorder's raw file is append-only, and the recorder never blocks on the hedger.
+- The hedger has its own queue and thread. Only the hedger thread mutates position, cash, orders and P&L.
+- Prices, cash, share counts and order prices use fixed-point integers. The Black-Scholes pricer may use double internally for price and Greek math only; convert before the result touches cash, fills or orders.
+- Every rebalance decision must pass through the risk check before an order is sent.
+- Decision code gets time from tick timestamps or an injected clock, not the system clock, so tests are deterministic.
+- Tests make no network requests.
+- Deterministic inputs must produce deterministic outputs (seed any randomness).
 
 ## Trading safety
 
 - Never enable real-money trading.
 - Paper order submission must default to disabled.
-- Never bypass the risk manager.
+- Never bypass the risk check.
 - Never place credentials in code, logs, fixtures, or commits.
 - Disconnects, stale data, and unknown broker state must disable trading.
 - Every rejection, order transition, and fill must be logged.
