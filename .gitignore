@@ -47,22 +47,3 @@ tools/reports/output/
 .vscode/
 .idea/
 *.swp
-
-# ---------------------------------------------------------------------------
-# Python (Vanta Hedge, python/)
-# ---------------------------------------------------------------------------
-__pycache__/
-*.pyc
-.venv/
-venv/
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-
-# SQLite databases (analysis and paper-order persistence)
-*.db
-*.sqlite
-*.sqlite3
-
-# Generated reports and exported charts
-python/reports/
