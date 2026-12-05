@@ -55,13 +55,13 @@ Scope rules, from `CLAUDE.md`, enforced hard:
 
 Invariants that apply to every chunk, whether or not the chunk text repeats them:
 
-- Prices and money are fixed-point `int64_t`. Never `float`, never `double`.
-- Only the engine thread mutates trading state.
-- Strategy proposes; only the risk manager can turn a proposal into an order.
-- External time enters through the injected `Clock`. Decision code never calls the system
-  clock.
-- Replay makes no network calls.
-- Simulated fills may only use events that arrived after order submission.
+- Prices, cash, share counts and order prices are fixed-point `int64_t`. The Black-Scholes
+  pricer may use `double` internally for price and Greek math only.
+- Only the hedger thread mutates position, cash, orders and P&L.
+- The recorder never blocks on the hedger, and its raw file stays append-only.
+- Every rebalance decision goes through the risk check before an order is sent.
+- Decision code gets time from tick timestamps or an injected clock, not the system clock.
+- Tests make no network calls.
 - Real-money trading stays disabled. Paper submission defaults to off.
 - No credentials in source, logs, fixtures, config defaults, or commits.
 - Malformed external input produces a structured error, never a crash and never a silent
@@ -80,8 +80,8 @@ Run these and show the real commands and real output. Never describe a build you
    `cmake --preset debug && cmake --build --preset debug`
 3. **Full test suite** — `ctest --preset debug --output-on-failure`. The whole suite, not
    just the new tests.
-4. **Determinism check**, once replay exists (Chunk 4+): run the same fixture twice and diff
-   the output logs.
+4. **Determinism check**, for any chunk that simulates or replays: run it twice with the
+   same seed and input, and diff the output.
 
 If a build or test fails, fix it and re-run. If something cannot be made to pass, that is a
 reportable failure, not something to route around by weakening the test.

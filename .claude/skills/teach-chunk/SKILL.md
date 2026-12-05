@@ -52,7 +52,7 @@ important so the reader knows where not to spend attention.
 Which thread touches which state. Vanta's whole determinism story rests on this, so be
 precise:
 
-- What runs on a network thread, what runs on the engine thread.
+- What runs on the socket thread, the writer thread and the hedger thread.
 - Which data crosses the boundary, and through what (the bounded queue).
 - What is protected by a mutex or atomic, and what is protected by the stronger claim that
   only one thread ever touches it.
@@ -67,7 +67,7 @@ What actually goes wrong in production, and what the code does about it:
 
 - Malformed or truncated external input.
 - Disconnects, stale data, sequence gaps.
-- Queue full; engine falling behind.
+- Queue full; hedger falling behind.
 - Numeric overflow, negative or zero prices, crossed or locked quotes.
 - Partial writes and truncated final log lines.
 
@@ -89,9 +89,9 @@ reassuring.
 Five to eight questions an interviewer would actually ask after reading this code, weighted
 toward the ones that are hard. For each, a short answer grounded in *this* code — file, type,
 line — not a generic textbook answer. Favor the questions that probe the design decisions:
-why fixed-point instead of double, why a bounded queue instead of unbounded, why one engine
-thread instead of a lock, how you know replay is deterministic, how a look-ahead fill would
-be caught.
+why fixed-point instead of double, why a bounded queue instead of unbounded, why the hedger
+gets its own queue instead of sharing the recorder's, why a risk check sits before every
+order, how you know a simulation is deterministic.
 
 ## How to write it
 
