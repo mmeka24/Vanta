@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(
     vanta
     VERSION 0.1.0
-    DESCRIPTION "Event-driven trading research engine"
+    DESCRIPTION "Vanta: Alpaca market-data recorder and paper delta-hedger"
     LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -32,11 +32,6 @@ find_package(spdlog CONFIG REQUIRED)
 
 # ---------------------------------------------------------------------------
 # Compiler warnings
-#
-# Vanta stores prices and money as fixed-point int64_t. -Wconversion,
-# -Wsign-conversion, -Wdouble-promotion, and -Wfloat-equal exist so that an
-# accidental narrowing or float promotion in arithmetic code fails the build
-# instead of silently changing a price.
 # ---------------------------------------------------------------------------
 add_library(vanta_warnings INTERFACE)
 target_compile_options(
@@ -88,52 +83,34 @@ if(VANTA_ENABLE_SANITIZERS OR VANTA_ENABLE_THREAD_SANITIZER)
 endif()
 
 # ---------------------------------------------------------------------------
-# Generated version header
-# ---------------------------------------------------------------------------
-set(VANTA_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
-configure_file(include/vanta/version.hpp.in
-               "${VANTA_GENERATED_INCLUDE_DIR}/vanta/version.hpp" @ONLY)
-
-# ---------------------------------------------------------------------------
-# vanta_core
+# Libraries
 #
-# Domain types shared by the live and replay paths. Nothing in this target may
-# perform network I/O or read the system clock.
+# vanta_recording: the queue and the NDJSON file writer. No networking.
+# vanta_alpaca:    Alpaca config, protocol, WebSocket wrapper, recorder client.
 # ---------------------------------------------------------------------------
-add_library(
-    vanta_core STATIC
-    src/core/price.cpp
-    src/events/event.cpp
-    src/events/serialize.cpp
-    src/record/raw_recorder.cpp)
-target_include_directories(
-    vanta_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" "${VANTA_GENERATED_INCLUDE_DIR}")
-target_compile_features(vanta_core PUBLIC cxx_std_20)
-target_link_libraries(vanta_core PUBLIC vanta_warnings vanta_sanitizers Threads::Threads)
-
-# Live market-data boundary. Keeping network dependencies out of vanta_core
-# preserves the future replay path's ability to link without socket behavior.
-add_library(
-    vanta_live STATIC
-    src/live/alpaca_config.cpp
-    src/live/alpaca_protocol.cpp
-    src/live/alpaca_recorder.cpp
-    src/live/ix_websocket.cpp)
-target_include_directories(vanta_live PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_compile_features(vanta_live PUBLIC cxx_std_20)
+add_library(vanta_recording STATIC src/recording/raw_recorder.cpp)
+target_include_directories(vanta_recording PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(
-    vanta_live
-    PUBLIC vanta_core nlohmann_json::nlohmann_json spdlog::spdlog
-    PRIVATE ixwebsocket::ixwebsocket vanta_warnings vanta_sanitizers)
+    vanta_recording
+    PUBLIC vanta_warnings vanta_sanitizers Threads::Threads
+    PRIVATE nlohmann_json::nlohmann_json)
+
+add_library(
+    vanta_alpaca STATIC
+    src/alpaca/config.cpp
+    src/alpaca/protocol.cpp
+    src/alpaca/recorder.cpp
+    src/alpaca/ix_websocket.cpp)
+target_link_libraries(
+    vanta_alpaca
+    PUBLIC vanta_recording
+    PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog ixwebsocket::ixwebsocket)
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
-add_executable(vanta src/main.cpp)
-target_link_libraries(vanta PRIVATE vanta_core)
-
 add_executable(vanta_recorder src/recorder_main.cpp)
-target_link_libraries(vanta_recorder PRIVATE vanta_live vanta_warnings vanta_sanitizers)
+target_link_libraries(vanta_recorder PRIVATE vanta_alpaca spdlog::spdlog)
 
 # ---------------------------------------------------------------------------
 # Tests
