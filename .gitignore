@@ -47,3 +47,8 @@ tools/reports/output/
 .vscode/
 .idea/
 *.swp
+
+# Python (tools/hedge_sim.py)
+__pycache__/
+*.pyc
+pnl_histogram.png
