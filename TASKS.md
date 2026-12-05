@@ -1,830 +1,202 @@
-Vanta Hedge Build Plan
+# Vanta Build Plan
 
-This file is the source of truth for the Vanta Hedge pivot. Complete one chunk at a time. The existing C++ recorder is preserved; new product work begins as a small Python prototype.
+This file is the source of truth. Complete one chunk at a time.
 
-What the first release is
+## What Vanta is
 
-Vanta Hedge V1 accepts a manually entered stock position, retrieves current Alpaca option data, compares protective puts under a user-defined downside scenario and budget, displays a payoff comparison, and can submit a separately confirmed Alpaca paper order.
+Vanta records live AAPL quotes and trades from Alpaca into an append-only file.
+On top of that recorder it runs an automatic delta hedger: given a short call
+position, it computes the Black-Scholes delta from live prices, holds a matching
+number of shares, and rebalances when the gap passes a band. Rebalances are
+logged first, then (later chunk) sent to an Alpaca paper account.
 
-V1 is successful when a user can complete that workflow without depending on a trading strategy, replay engine, Monte Carlo model or live-money account.
+## What it is not
 
-What V1 is not
+- A money-making strategy. Hedging removes price risk and costs spread.
+- A real-money trading system. Paper only.
+- Vega hedging, multi-leg positions or automatic strike/expiry selection (not in v1).
 
-An autonomous trading bot
+The hedged call is hypothetical. Nobody sold it to us, so the hedger prices it
+with an assumed volatility. The numbers show how the mechanics behave, not what
+a real option book would earn.
 
-A stock-price prediction system
+## Fixed choices
 
-A complete portfolio optimizer
+| Area | Choice |
+|---|---|
+| Language | C++20 |
+| Build | CMake presets + vcpkg |
+| Tests | Catch2, ASan/UBSan and TSan presets |
+| Market data | Alpaca websocket (IEX feed on the free plan) |
+| Orders | Alpaca paper API only |
+| Pricing | Black-Scholes, interest rate 0, no dividends, constant volatility |
+| Reference | `tools/hedge_sim.py` (Python) |
 
-A production brokerage platform
+## Rules for every coding session
 
-A real-money trading application
+Read README.md, ARCHITECTURE.md and TASKS.md first. Implement only the requested
+chunk. Preserve recorder behavior and its tests. Never put credentials in source,
+logs, fixtures or commits. Never enable real-money trading.
 
-A Monte Carlo or machine-learning project
+Before coding, state the files you expect to change, the interfaces you add, and
+the tests that will prove it. After coding: format, build from a clean directory,
+run the whole test suite, run the sanitizer presets, and list changed files and
+remaining limitations.
 
-A full options-pricing engine
+Do not tick a box unless its acceptance criteria pass. Commit after each chunk.
 
-A replacement for professional market data
+## Completed: recorder
 
-Fixed choices for the prototype
+- [x] C++20 project, CMake presets, vcpkg, Catch2, strict warnings, ASan/UBSan and TSan presets
+- [x] Bounded blocking queue
+- [x] Append-only NDJSON `RawRecorder` with credential-payload redaction
+- [x] `IWebSocket` wrapper around IXWebSocket
+- [x] Environment-based Alpaca config (AAPL only)
+- [x] Auth and subscribe messages, message classification
+- [x] `AlpacaRecorder` with reconnect backoff and gap markers in the raw file
+- [x] `vanta_recorder` binary with Ctrl-C shutdown
+- [x] 22 tests pass under both sanitizer presets
 
-Area
+Still to check by hand:
 
-Choice
+- [ ] Record a real market-hours AAPL session and inspect the lines
+- [ ] Decide on fsync or document the accepted last-write-loss window
+- [ ] Push and watch CI pass
 
-Existing ingestion
+## Chunk 1 - Black-Scholes pricer in C++
 
-C++20 recorder
+Goal: a small, dependency-free pricer that matches `tools/hedge_sim.py`.
 
-Product and calculations
+Build:
 
-Python 3.12
+- [ ] `include/vanta/pricing/black_scholes.hpp`, `src/pricing/black_scholes.cpp`
+- [ ] `normalCdf`, `callPrice`, `callDelta`, `callGamma` as plain functions (r = 0)
+- [ ] Expiry handling: at or past expiry, price is intrinsic value and gamma is 0
+- [ ] Invalid input (non-positive price, strike or volatility) is rejected, not silently priced
 
-Initial UI
+Tests:
 
-Streamlit
+- [ ] Price, delta and gamma match values computed by `tools/hedge_sim.py` to 1e-9
+- [ ] Delta from the formula matches a finite-difference of price; gamma matches a finite-difference of delta
+- [ ] Delta is between 0 and 1, gamma is never negative
+- [ ] Deep in the money, deep out of the money, at the money and at expiry
 
-Market and order API
+Acceptance: the default settings give a premium of about 3.43; all tests pass.
 
-Alpaca
+## Chunk 2 - Live delta from a second consumer
 
-Orders
+Goal: the hedger reads live ticks without disturbing the recorder, and logs delta.
 
-Alpaca paper only
+Build:
 
-Domain validation
+- [ ] Fan-out: a `BoundedQueue::tryPush` that never blocks. The recorder pushes each market-data tick to an optional second queue and counts drops.
+- [ ] A minimal parser that reads bid, ask and timestamp from a quote message into integer ticks
+- [ ] A hedger thread with its own queue that logs mid price and delta each tick (hardcoded placeholder volatility)
+- [ ] A dropped-tick or stale-tick condition is visible to the hedger
 
-Pydantic
+Why a second queue: `pop()` removes the item, so two threads sharing one queue would each see different ticks and the recorder would lose data.
 
-Data calculations
+Tests:
 
-Pandas, NumPy, Decimal
+- [ ] The raw file output is byte-identical with and without the hedger attached
+- [ ] A full hedger queue never blocks the recorder
+- [ ] Every tick reaches both consumers when neither is slow
+- [ ] Parser handles a normal quote, a malformed message and a crossed quote
+- [ ] Existing 22 tests still pass
 
-Charts
+## Chunk 3 - Rebalance decision (no orders)
 
-Plotly
+Goal: decide when to trade, log it, and send nothing.
 
-Persistence
+Build:
 
-SQLite with SQLAlchemy
+- [ ] Position size is configurable (default one contract = 100 shares)
+- [ ] Target shares = round(delta x position size); current shares start at 0
+- [ ] When the gap is bigger than the band (default 0.05 delta, 5 shares), log a "would rebalance" line with direction and size
 
-Python tests
+Tests:
 
-Pytest
+- [ ] Inside the band: no event. Outside: correct side and size
+- [ ] Exactly on the band edge behaves as documented
+- [ ] Hand-calculated examples for share targets
 
-Initial strategy
+## Chunk 4 - Alpaca paper orders
 
-Protective put only
+Goal: place real paper orders from the Chunk 3 decisions.
 
-Rules for every coding session
+Build:
 
-Give the coding assistant this instruction followed by exactly one chunk:
+- [ ] HTTP client for the paper endpoint only; any other base URL is rejected in code
+- [ ] Order submission defaults to disabled and needs an explicit setting to turn on
+- [ ] A risk check before every order: maximum order size, maximum position, stale data, disconnect
+- [ ] Unique client order ID per decision so a retry cannot double-order
+- [ ] Share count changes only when the broker reports a fill
+- [ ] Log every decision, rejection, order state change and fill (time, price, size, resulting shares, running cash)
 
-Read README.md, ARCHITECTURE.md and TASKS.md before changing anything.
-Implement only the requested chunk. Preserve completed C++ recorder behavior and
-tests. Do not add later quantitative features or unrelated abstractions. Never
-place credentials in source, logs, fixtures or commits. Never enable live-money
-trading.
+Tests (fake broker, no network):
 
-Before coding, state:
-1. files expected to change,
-2. interfaces being added or changed,
-3. tests that will prove the work.
+- [ ] Live endpoint is rejected
+- [ ] Orders disabled means no request is sent
+- [ ] Risk limits reject oversized orders and the rejection is logged
+- [ ] Unknown order state disables trading
+- [ ] Repeated decision does not duplicate an order
+- [ ] Manual check: one small paper order submitted and filled
 
-After coding:
-1. format changed code,
-2. build affected C++ targets when applicable,
-3. run the complete affected test suites,
-4. report commands and results,
-5. list changed files and remaining limitations.
+## Chunk 5 - Implied volatility input
 
-Do not mark a checkbox complete unless its acceptance criteria pass. Stop and
-ask if an assumption would materially change the architecture or scope.
+Goal: replace the hardcoded volatility with a real one.
 
-Commit after each completed chunk.
+Build:
 
-Completed foundation — preserve this work
+- [ ] Check what option data the Alpaca account plan actually provides before starting
+- [ ] Back out implied volatility from a quoted option price using the Chunk 1 pricer
+- [ ] Fall back to a configured constant if there is no usable quote, and log which one is in use
 
-C++ project foundation
+Tests:
 
-C++20, CMake presets and vcpkg configuration
+- [ ] Price to implied volatility round trip
+- [ ] No solution (price below intrinsic value) returns an error
+- [ ] Stale option quote does not silently feed the hedger
 
-Catch2 test setup
+## Chunk 6 - P&L tracking and validation
 
-Strict formatting and compiler warnings
+Goal: measure how well the hedge did and compare with theory.
 
-Debug sanitizer configuration
+Build:
 
-Git ignore rules for credentials, data and build output
+- [ ] Ledger P&L: cash + shares x price - option payoff owed
+- [ ] Increment P&L: premium + sum of shares x price change - payoff owed (as in `hedge_sim.py`)
+- [ ] Predicted P&L: sum of 0.5 x gamma x S^2 x (priced vol^2 - realized vol^2) x dt
+- [ ] A session report comparing the three
 
-Verify the existing GitHub Actions workflow after the first push
+Tests:
 
-Core types and recording
+- [ ] With zero costs the ledger and increment P&L agree
+- [ ] With costs they differ by exactly the costs paid
+- [ ] A synthetic path reproduces the Python result
+- [ ] Averaged over many paths, mean P&L equals C(priced vol) - C(real vol)
 
-Sequence and timestamp types
+Known limit: one live session is one path, so it can confirm sign and rough size
+but not precision.
 
-Fixed-point price type
+## V1 checklist
 
-Raw frame representation
+- [ ] Pricer matches the Python reference
+- [ ] Live delta logged without affecting recording
+- [ ] Rebalance decisions logged
+- [ ] Paper orders are off by default and limited by the risk check
+- [ ] Every rejection, order change and fill is logged
+- [ ] P&L comparison produced for at least one real session
+- [ ] No credentials in code, logs or fixtures
+- [ ] Recorder tests keep passing under both sanitizer presets
 
-Typed base event definitions
+## Later ideas (not started)
 
-Bounded blocking queue
+- Replay the recorded file through the hedger offline
+- Spread and slippage model for simulated fills
+- Monte Carlo in C++ (the Python version already exists)
+- Gamma or vega hedging
 
-Append-only NDJSON RawRecorder
+## The next task
 
-Credential-payload redaction protection
-
-Queue and recorder tests
-
-Current Alpaca recorder
-
-IWebSocket abstraction around IXWebSocket
-
-Environment-based Alpaca configuration
-
-Sanitized missing-configuration errors
-
-Alpaca authentication and subscription message builders
-
-Minimal control, authentication, market-data and error classification
-
-AlpacaRecorderClient
-
-Exponential reconnect backoff with a bounded maximum
-
-Runnable vanta_recorder
-
-Graceful Ctrl-C shutdown
-
-Existing suite passes with 55 tests
-
-Verify the test-stream connection manually
-
-Verify a market-hours AAPL recording manually
-
-Confirm whether reconnect boundaries are represented inside the raw log
-
-Add fsync or document the accepted last-write-loss durability window
-
-Push and verify CI before changing recorder behavior
-
-Recorder checkpoint acceptance
-
-Existing tests continue to pass.
-
-Credentials never appear in logs or fixtures.
-
-The current recorder remains runnable during the product pivot.
-
-New Python work does not require rewriting the recorder.
-
-Chunk 1 — Python product foundation
-
-Goal
-
-Create an independently testable Python package beside the existing C++ application.
-
-Build
-
-Add python/pyproject.toml
-
-Add python/app.py with a placeholder Streamlit page
-
-Add python/vanta_hedge/ package directories
-
-Add Ruff or Black formatting configuration
-
-Add Pytest with one smoke test
-
-Add .env.example containing names but no values
-
-Extend .gitignore for Python caches, .env, SQLite and generated reports
-
-Document Python setup commands
-
-Acceptance criteria
-
-pip install -e . succeeds from python/.
-
-The placeholder application starts.
-
-Pytest reports one passing test.
-
-The existing C++ build and 55 tests still pass.
-
-No new code calls Alpaca.
-
-Chunk prompt
-
-Implement Chunk 1 from TASKS.md. Add the minimal Python package, Streamlit entry
-point, formatting configuration, environment example and one Pytest smoke test.
-Do not add financial calculations, Alpaca integration or modify working C++
-recorder behavior.
-
-Chunk 2 — Domain models and protective-put calculations
-
-Goal
-
-Implement the financial core against static fixtures before connecting it to a network.
-
-Build
-
-Add EquityPosition
-
-Add OptionQuote
-
-Add OptionContract
-
-Add OptionLeg
-
-Add HedgeCandidate
-
-Add AnalysisRequest and ScenarioResult
-
-Use Decimal for prices, premiums and order-facing money
-
-Calculate scenario price and unhedged stock P&L
-
-Calculate long-put premium and expiration payoff
-
-Calculate hedged P&L, loss avoided and protection per dollar
-
-Generate chart-ready payoff points
-
-Add a sanitized static option-chain fixture
-
-Tests
-
-Put expires worthless above its strike
-
-Put is in the money below its strike
-
-Premium is multiplied by 100
-
-Multiple contracts and non-100-share positions
-
-Zero or negative invalid inputs
-
-Budget boundary
-
-Scenario at, above and below the strike
-
-Exact Decimal results
-
-Acceptance criteria
-
-All calculations run without network access.
-
-Domain code imports neither Alpaca nor Streamlit.
-
-Results match hand-calculated examples.
-
-Output is explicitly labeled as an expiration scenario.
-
-Chunk prompt
-
-Implement Chunk 2 from TASKS.md. Add the domain models and protective-put
-expiration-scenario calculations with a static fixture and hand-calculated
-Pytest cases. Represent a candidate as option legs even though V1 uses one leg.
-Do not connect to Alpaca or build the final interface.
-
-Chunk 3 — Candidate generation, filtering and quote quality
-
-Goal
-
-Turn an option-chain fixture into safe, ranked protective-put candidates.
-
-Build
-
-Add ProtectivePutGenerator
-
-Determine contract count from protected shares
-
-Filter puts by underlying and expiration window
-
-Filter by maximum premium budget
-
-Exclude missing, non-positive and crossed quotes
-
-Exclude expired contracts
-
-Add configurable quote-age threshold
-
-Warn for zero bids, wide spreads and indicative feeds
-
-Rank by protection per dollar and expose alternate sort metrics
-
-Preserve rejection reasons for excluded contracts
-
-Acceptance criteria
-
-A fixture produces the expected eligible candidates in stable order.
-
-Every exclusion has a deterministic reason.
-
-Purchased puts use the ask for estimated premium.
-
-The generator performs no network call and submits no order.
-
-Chunk prompt
-
-Implement Chunk 3 from TASKS.md. Build protective-put candidate generation,
-budget and expiration filtering, quote validation, warnings and stable ranking
-against the existing fixture. Keep generation separate from payoff calculation.
-
-Chunk 4 — Alpaca market-data adapter
-
-Goal
-
-Replace the static market-data fixture with current Alpaca snapshots while preserving the same domain interfaces.
-
-Build
-
-Add an IMarketDataAdapter protocol
-
-Add a fixture-backed implementation
-
-Add AlpacaMarketDataAdapter
-
-Retrieve the current underlying snapshot
-
-Retrieve and paginate the option chain
-
-Filter contract type and expiration at the request boundary
-
-Convert Alpaca responses into internal domain models
-
-Record quote timestamp and source feed
-
-Add timeouts, rate-limit handling and sanitized errors
-
-Add fixture-based adapter tests
-
-Add one opt-in sandbox integration test
-
-Acceptance criteria
-
-The application can switch between fixtures and Alpaca through configuration.
-
-Alpaca SDK objects never escape the adapter.
-
-API keys never appear in logs or exceptions.
-
-Missing pages, missing quotes and API failures return structured errors.
-
-Chunk prompt
-
-Implement Chunk 4 from TASKS.md. Add fixture and Alpaca implementations of the
-market-data adapter, normalize stock and option snapshots into existing domain
-models, handle pagination and failures, and test with recorded responses. Do not
-submit orders or change the C++ recorder.
-
-Chunk 5 — End-to-end Streamlit analysis
-
-Goal
-
-Ship the first complete user workflow without order submission.
-
-Build
-
-Add inputs for ticker, shares, horizon, decline and budget
-
-Validate inputs before requesting data
-
-Call HedgeAnalysisService
-
-Display spot price, quote time and analysis assumptions
-
-Display eligible candidates in a comparison table
-
-Display excluded-contract counts and warnings
-
-Allow one candidate to be selected
-
-Plot unhedged and hedged expiration P&L
-
-Display premium, loss avoided and protection per dollar
-
-Handle empty results and service failures clearly
-
-Acceptance criteria
-
-A user can complete the full analysis with fixture data.
-
-The same workflow works with configured Alpaca data.
-
-The UI contains no duplicated payoff calculations.
-
-No button or code path can submit an order.
-
-Chunk prompt
-
-Implement Chunk 5 from TASKS.md. Build the complete Streamlit protective-put
-analysis workflow using existing services. Keep calculations outside UI code.
-Show assumptions, quote timestamps and warnings. Do not add order submission.
-
-Chunk 6 — Persistence and reproducibility
-
-Goal
-
-Save enough information to reproduce what the user saw after market prices change.
-
-Build
-
-Add SQLAlchemy and SQLite configuration
-
-Add analyses, candidates and paper_orders tables
-
-Store the input position, scenario and budget
-
-Store source quotes, timestamps and feed
-
-Store candidate metrics and warnings
-
-Add an analysis-history page
-
-Add schema migration support
-
-Keep credentials and account identifiers out of analysis records
-
-Acceptance criteria
-
-Reloading a saved analysis displays its original inputs and results.
-
-A historical analysis does not silently refresh using current prices.
-
-Database files are ignored by Git.
-
-Persistence failures do not submit or duplicate an order.
-
-Chunk 7 — Paper-order preview and submission
-
-Goal
-
-Allow a user to paper trade a selected protective put with a separate confirmation step.
-
-Build
-
-Add IPaperTradingAdapter
-
-Add AlpacaPaperTradingAdapter
-
-Reject any non-paper base URL in code
-
-Create an order preview from a saved candidate
-
-Revalidate quote age and budget before confirmation
-
-Require a separate explicit confirmation
-
-Submit a limit order, not an uncontrolled market order
-
-Generate an idempotent client order ID
-
-Persist request, response and status
-
-Prevent duplicate confirmation
-
-Support cancellation and status refresh
-
-Start in preview-only mode
-
-Acceptance criteria
-
-Live endpoints are rejected.
-
-Analysis cannot directly submit an order.
-
-Repeated confirmation cannot duplicate an order.
-
-Stale or changed quotes require a new preview.
-
-One controlled one-contract paper order can be submitted and cancelled manually.
-
-V1 completion checklist
-
-Manual stock position can be entered
-
-Current stock and put data can be retrieved
-
-Invalid and stale quotes are handled
-
-Protective puts are filtered by budget and expiration
-
-Scenario calculations have hand-verified tests
-
-At least three candidates can be compared when available
-
-Hedged and unhedged payoff lines are displayed
-
-Inputs, quotes and results can be saved
-
-Order preview is separate from submission
-
-Paper endpoint enforcement is tested
-
-No live-money endpoint or secret is committed
-
-Existing C++ recorder tests continue to pass
-
-Setup and demo steps work from a clean checkout
-
-Do not begin quantitative extensions until this checklist passes.
-
-Extension 1 — Put debit spreads
-
-Purpose
-
-Compare a cheaper hedge that caps protection below the short strike with a standalone protective put.
-
-Build
-
-Add PutSpreadGenerator
-
-Pair puts with the same underlying and expiration
-
-Buy the higher strike and sell the lower strike
-
-Calculate executable net debit from long ask minus short bid
-
-Calculate maximum payoff, maximum loss and scenario P&L
-
-Display both legs and capped protection clearly
-
-Add Alpaca multi-leg paper-order preview and submission
-
-Acceptance criteria
-
-Payoff is correct below, between and above the strikes.
-
-Maximum payoff equals strike width times multiplier.
-
-Maximum loss equals net debit.
-
-The spread respects the same budget and quote-quality pipeline as protective puts.
-
-Extension 2 — Alpaca portfolio import
-
-Purpose
-
-Replace repetitive manual entry with analysis of actual paper-account positions.
-
-Build
-
-Add Portfolio and PositionSnapshot
-
-Add AlpacaPortfolioAdapter
-
-Normalize equity and option positions
-
-Let the user select one imported position
-
-Save the portfolio snapshot with the analysis
-
-Keep manual entry available
-
-Acceptance criteria
-
-Imported values reconcile with the Alpaca paper account.
-
-Unknown asset types fail safely.
-
-Secrets and private account details do not enter logs.
-
-Imported and manual positions use the same analysis service.
-
-Extension 3 — Record option market data
-
-Purpose
-
-Build a replayable options dataset and reuse the existing C++ recorder.
-
-Build
-
-Generalize subscription configuration from one symbol to lists
-
-Support underlying and OCC option symbols
-
-Record option quote and trade frames without changing raw payloads
-
-Mark reconnect and gap boundaries
-
-Add sanitized option-message fixtures
-
-Build an offline option parser
-
-Write normalized processed data separately from raw data
-
-Acceptance criteria
-
-Existing AAPL equity recording remains compatible.
-
-Raw files remain append-only.
-
-Authentication frames and credentials cannot be recorded.
-
-The same recording can be parsed repeatedly into identical normalized output.
-
-Extension 4 — Historical bootstrap risk
-
-Purpose
-
-Replace one downside scenario with a distribution built from observed historical returns.
-
-Build
-
-Add SimulationEngine
-
-Add HistoricalBootstrapEngine
-
-Store training range, sample count and random seed
-
-Calculate probability of loss, VaR and expected shortfall
-
-Compare hedged and unhedged distributions
-
-Add chronological walk-forward evaluation
-
-Acceptance criteria
-
-Fixed seeds produce reproducible tests.
-
-No future observations enter a historical run.
-
-Results are compared with the deterministic scenario baseline.
-
-Prediction-interval coverage is reported.
-
-Extension 5 — Monte Carlo simulation
-
-Purpose
-
-Test hedge performance across generated price paths and explicit volatility assumptions.
-
-Build
-
-Implement vectorized NumPy geometric Brownian motion baseline
-
-Display drift, volatility, horizon and path-count assumptions
-
-Evaluate every existing candidate on identical paths
-
-Compare Monte Carlo with historical bootstrap results
-
-Benchmark before considering C++ acceleration
-
-Add pybind11 C++ computation only if profiling justifies it
-
-Acceptance criteria
-
-Simulated moments match configured parameters within tolerance.
-
-Fixed seeds are reproducible.
-
-Outputs are labeled as model estimates, not predictions.
-
-C++ is not added without a measured bottleneck and benchmark.
-
-Extension 6 — Correlation-aware portfolios
-
-Purpose
-
-Evaluate a multi-stock portfolio and determine whether an index or individual option provides effective protection.
-
-Build
-
-Align historical returns across holdings
-
-Estimate and validate covariance
-
-Generate correlated paths
-
-Reprice all holdings and hedge legs per path
-
-Compare SPY, QQQ and single-name hedge basis risk
-
-Add correlation stress controls
-
-Acceptance criteria
-
-Simulated correlations match target correlations within tolerance.
-
-Missing market dates are handled deterministically.
-
-Invalid covariance matrices are repaired or rejected visibly.
-
-Stress tests show the effect of increasing correlation.
-
-Extension 7 — Constrained hedge optimization
-
-Purpose
-
-Find cost-effective hedges after Vanta can evaluate many candidates across a loss distribution.
-
-Build
-
-Add HedgeOptimizer after candidate generation
-
-Minimize expected shortfall subject to budget and strategy constraints
-
-Reject low-quality quotes
-
-Compare against fixed-strike baseline hedges
-
-Display several cost-versus-protection frontier choices
-
-Preserve manual selection and explicit order confirmation
-
-Acceptance criteria
-
-No returned hedge violates its constraints.
-
-Infeasible requests return a clear explanation.
-
-Optimized results are compared out of sample with simple baselines.
-
-Optimization cannot place an order.
-
-Extension 8 — Volatility-regime classifier
-
-Purpose
-
-Test whether calm, ordinary and stressed environments require different simulation parameters.
-
-Build
-
-Create a versioned feature pipeline
-
-Begin with a rule-based volatility baseline
-
-Train an interpretable decision tree for the next volatility regime
-
-Use chronological train, validation and test periods
-
-Display the tree's decision path
-
-Feed the predicted regime into simulation parameters
-
-Compare calibration with and without conditioning
-
-Acceptance criteria
-
-The model predicts volatility regime, not exact stock direction.
-
-No random time-series split or future leakage is used.
-
-The tree beats documented naive baselines out of sample.
-
-Remove the feature if it does not improve calibration.
-
-Extension 9 — Hedge monitoring and lifecycle
-
-Purpose
-
-Track whether a purchased hedge continues to provide the protection originally modeled.
-
-Build
-
-Add hedge-position and lifecycle models
-
-Refresh underlying and option values
-
-Display current Greeks and remaining protection
-
-Reconcile order and position state after restart
-
-Track close, expiration, exercise and assignment events
-
-Add quote-staleness and expiration warnings
-
-Acceptance criteria
-
-Duplicate or out-of-order events cannot corrupt state.
-
-Local state reconciles with Alpaca after restart.
-
-Submitted does not mean filled.
-
-Unknown state disables further order actions.
-
-Deferred migration — FastAPI and React
-
-Do this only if Streamlit limits the validated product.
-
-Wrap existing application services in FastAPI
-
-Add a React/TypeScript client incrementally
-
-Migrate SQLite to PostgreSQL
-
-Add background workers for slow simulations only
-
-Add WebSockets for live order status only
-
-Preserve domain, calculation and adapter tests during migration
-
-The next task
-
-First push and verify the completed recorder checkpoint. Then implement only Chunk 1 — Python product foundation.
-
+Chunk 1.
