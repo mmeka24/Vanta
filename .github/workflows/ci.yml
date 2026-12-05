@@ -62,9 +62,6 @@ jobs:
       - name: Test (debug)
         run: ctest --preset debug
 
-      - name: Run the executable
-        run: ./build/debug/vanta
-
   thread-sanitizer:
     name: ubuntu-latest / tsan
     runs-on: ubuntu-latest
