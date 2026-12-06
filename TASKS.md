@@ -4,21 +4,33 @@ This file is the source of truth. Complete one chunk at a time.
 
 ## What Vanta is
 
-Vanta records live AAPL quotes and trades from Alpaca into an append-only file.
-On top of that recorder it runs an automatic delta hedger: given a short call
-position, it computes the Black-Scholes delta from live prices, holds a matching
-number of shares, and rebalances when the gap passes a band. Rebalances are
-logged first, then (later chunk) sent to an Alpaca paper account.
+Vanta records live quotes and trades from Alpaca into an append-only file. On top
+of that recorder it runs an automatic delta hedger for **one configurable stock
+and one hypothetical short call per run**. Start it with AAPL (the default) or
+another ticker, watch it turn quotes into hedge decisions, and see what the hedge
+cost and how well it worked.
+
+The option is modeled. The stock hedge runs in log-only mode or submits orders to
+an Alpaca paper account.
+
+```
+tick -> recorder queue -> raw recording
+     -> hedger queue -> quote, time left, volatility
+                     -> delta and rebalance decision
+                     -> risk check -> paper order -> confirmed fill
+                     -> position and P&L
+```
 
 ## What it is not
 
 - A money-making strategy. Hedging removes price risk and costs spread.
 - A real-money trading system. Paper only.
-- Vega hedging, multi-leg positions or automatic strike/expiry selection (not in v1).
+- Vega hedging, multi-leg positions or automatic strike/expiry selection.
+- Long calls, puts or several tickers at once (see "After V1").
 
 The hedged call is hypothetical. Nobody sold it to us, so the hedger prices it
-with an assumed volatility. The numbers show how the mechanics behave, not what
-a real option book would earn.
+with a modeled volatility. The numbers show how the mechanics behave, not what a
+real option book would earn.
 
 ## Fixed choices
 
@@ -30,7 +42,8 @@ a real option book would earn.
 | Market data | Alpaca websocket (IEX feed on the free plan) |
 | Orders | Alpaca paper API only |
 | Pricing | Black-Scholes, interest rate 0, no dividends, constant volatility |
-| Reference | `tools/hedge_sim.py` (Python) |
+| Numbers | The pricer uses floating point. Cash, quote prices and fills are fixed-point integers, with one documented conversion between the two. |
+| Reference | `tools/hedge_sim.py` (Python) is the numerical reference |
 
 ## Rules for every coding session
 
@@ -51,151 +64,181 @@ Do not tick a box unless its acceptance criteria pass. Commit after each chunk.
 - [x] Bounded blocking queue
 - [x] Append-only NDJSON `RawRecorder` with credential-payload redaction
 - [x] `IWebSocket` wrapper around IXWebSocket
-- [x] Environment-based Alpaca config (AAPL only)
+- [x] Environment-based Alpaca config (AAPL only until Chunk 2)
 - [x] Auth and subscribe messages, message classification
 - [x] `AlpacaRecorder` with reconnect backoff and gap markers in the raw file
 - [x] `vanta_recorder` binary with Ctrl-C shutdown
-- [x] 22 tests pass under both sanitizer presets
+- [x] 22 recorder tests pass under both sanitizer presets
 
 Still to check by hand:
 
-- [ ] Record a real market-hours AAPL session and inspect the lines
+- [ ] Record a real market-hours session and inspect the lines
 - [ ] Decide on fsync or document the accepted last-write-loss window
-- [ ] Push and watch CI pass
+- [ ] Watch CI pass
 
-## Chunk 1 - Black-Scholes pricer in C++
+## Chunk 1 - Black-Scholes pricer in C++ (done)
 
-Goal: a small, dependency-free pricer that matches `tools/hedge_sim.py`.
-
-Build:
+Goal: the shared math layer, matching `tools/hedge_sim.py`.
 
 - [x] `include/vanta/pricing/black_scholes.hpp`, `src/pricing/black_scholes.cpp`
 - [x] `normalCdf`, `callPrice`, `callDelta`, `callGamma` as plain functions (r = 0)
 - [x] Expiry handling: at or past expiry, price is intrinsic value and gamma is 0
 - [x] Invalid input (non-positive price, strike or volatility) is rejected, not silently priced
-
-Tests:
-
-- [x] Price, delta and gamma match values computed by `tools/hedge_sim.py` to 1e-9
-- [x] Delta from the formula matches a finite-difference of price; gamma matches a finite-difference of delta
+- [x] Price, delta and gamma match the Python reference to 1e-9
+- [x] Delta and gamma match finite differences
 - [x] Delta is between 0 and 1, gamma is never negative
 - [x] Deep in the money, deep out of the money, at the money and at expiry
 
-Acceptance: the default settings give a premium of about 3.43; all tests pass.
+Default inputs (stock 100, strike 100, 30 days, volatility 0.30) give a premium of
+3.43014 per share and a delta of 0.51715. For one 100-share contract that is a
+hedge target of 52 long shares.
 
-## Chunk 2 - Live delta from a second consumer
+## Chunk 2 - Configurable ticker and delta from live quotes
 
-Goal: the hedger reads live ticks without disturbing the recorder, and logs delta.
-
-Build:
-
-- [ ] Fan-out: a `BoundedQueue::tryPush` that never blocks. The recorder pushes each market-data tick to an optional second queue and counts drops.
-- [ ] A minimal parser that reads bid, ask and timestamp from a quote message into integer ticks
-- [ ] A hedger thread with its own queue that logs mid price and delta each tick (hardcoded placeholder volatility)
-- [ ] A dropped-tick or stale-tick condition is visible to the hedger
-
-Why a second queue: `pop()` removes the item, so two threads sharing one queue would each see different ticks and the recorder would lose data.
-
-Tests:
-
-- [ ] The raw file output is byte-identical with and without the hedger attached
-- [ ] A full hedger queue never blocks the recorder
-- [ ] Every tick reaches both consumers when neither is slow
-- [ ] Parser handles a normal quote, a malformed message and a crossed quote
-- [ ] Existing 22 tests still pass
-
-## Chunk 3 - Rebalance decision (no orders)
-
-Goal: decide when to trade, log it, and send nothing.
+Goal: the hedger reads live quotes without disturbing the recorder, and logs delta
+for the configured ticker.
 
 Build:
 
-- [ ] Position size is configurable (default one contract = 100 shares)
-- [ ] Target shares = round(delta x position size); current shares start at 0
-- [ ] When the gap is bigger than the band (default 0.05 delta, 5 shares), log a "would rebalance" line with direction and size
+- [ ] Configuration for ticker (default AAPL), strike, expiration timestamp, contract count and initial volatility
+- [ ] The configured ticker is the single source for the data subscription, quote validation, hedge position and eventual order symbol. Replace the AAPL-only check in `config.cpp` with a ticker-format check.
+- [ ] A `BoundedQueue::tryPush` that never blocks, a hedger queue and a hedger thread. Every tick reaches both the recorder and the hedger.
+- [ ] If the hedger queue is full: count the drop and flag the data as stale through a signal (for example an atomic) that still reaches the hedger when its queue is full
+- [ ] The raw recording path stays independent of the hedger
+- [ ] The hedger parses bid, ask, symbol and timestamp into fixed-point prices, then computes the midpoint and time left
+- [ ] Log the quote, its age and the resulting delta
+- [ ] An injectable clock drives expiration and freshness checks so tests can advance time without waiting
+- [ ] Document the fixed-point to floating-point conversion used for the pricer
 
-Tests:
+Why a second queue: `pop()` removes the item, so two threads sharing one queue
+would each see different ticks and the recorder would lose data.
 
-- [ ] Inside the band: no event. Outside: correct side and size
-- [ ] Exactly on the band edge behaves as documented
-- [ ] Hand-calculated examples for share targets
+Done when:
 
-## Chunk 4 - Alpaca paper orders
+- [ ] The same fixture gives byte-identical recorder output with the hedger attached or detached
+- [ ] A full hedge queue cannot delay recording
+- [ ] A second ticker works in a test
+- [ ] Malformed, crossed, out-of-order and wrong-symbol quotes never drive a hedge decision
+- [ ] The existing recorder tests still pass
 
-Goal: place real paper orders from the Chunk 3 decisions.
+## Chunk 3 - Turn delta into a trade decision (log-only)
+
+Goal: one deterministic, easy-to-inspect decision, with no orders.
 
 Build:
 
-- [ ] HTTP client for the paper endpoint only; any other base URL is rejected in code
-- [ ] Order submission defaults to disabled and needs an explicit setting to turn on
-- [ ] A risk check before every order: maximum order size, maximum position, stale data, disconnect
-- [ ] Unique client order ID per decision so a retry cannot double-order
-- [ ] Share count changes only when the broker reports a fill
-- [ ] Log every decision, rejection, order state change and fill (time, price, size, resulting shares, running cash)
+- [ ] A function taking target shares, shares held and the rebalance band and returning buy, sell or hold with a quantity
+- [ ] `target shares = round(call delta x 100 x contract count)` and `trade quantity = target shares - shares held`
+- [ ] With a five-share band: held 52, target 57 means hold. Held 52, target 58 means log `would buy 6`.
+- [ ] Each log line includes quote time, delta, current shares, target shares and the reason
+- [ ] A fake fill model with an explicit execution price for multi-tick demos
+- [ ] A log-only decision never changes the actual position. Keep what the system wanted to do separate from what it did.
 
-Tests (fake broker, no network):
+Done when:
 
-- [ ] Live endpoint is rejected
-- [ ] Orders disabled means no request is sent
-- [ ] Risk limits reject oversized orders and the rejection is logged
-- [ ] Unknown order state disables trading
-- [ ] Repeated decision does not duplicate an order
-- [ ] Manual check: one small paper order submitted and filled
+- [ ] A recorded or synthetic sequence gives predictable buy, sell and hold decisions, including at the exact band edge
+- [ ] Replaying the same sequence gives the same decisions and makes no broker calls
+
+## Chunk 4 - Paper execution and uncertain orders
+
+Goal: place paper orders safely, including when the outcome is unclear.
+
+Build:
+
+- [ ] Paper execution is off by default and needs an explicit setting. The paper endpoint is enforced in code; any other base URL is rejected.
+- [ ] One outstanding hedge order at a time
+- [ ] Before submission, check symbol, data freshness, connection state, order size, projected position and whether the broker state is known
+- [ ] A fill updates position and cash. An acknowledgment only means the order was accepted.
+- [ ] Generate a unique client order ID before sending. After a timeout, use it to reconcile with the broker before any retry.
+- [ ] Handle partial fills and repeated fill updates so a repeated message cannot add shares twice
+- [ ] While an order is unresolved, do not stack new orders on the same target
+- [ ] Log every decision, rejection, order state change and fill
+
+Done when (fake broker, no network):
+
+- [ ] Disabled execution sends nothing
+- [ ] Risk rejections are logged
+- [ ] A partial fill is handled
+- [ ] A duplicate update does not double-count
+- [ ] A disconnect disables trading
+- [ ] A timeout after the broker accepted the order is reconciled, not retried blindly
+- [ ] One manual paper session recorded: decision, submission, confirmed fill and resulting position
 
 ## Chunk 5 - Implied volatility input
 
-Goal: replace the hardcoded volatility with a real one.
+Goal: replace the fixed volatility with one backed out of a real option quote.
 
 Build:
 
-- [ ] Check what option data the Alpaca account plan actually provides before starting
-- [ ] Back out implied volatility from a quoted option price using the Chunk 1 pricer
-- [ ] Fall back to a configured constant if there is no usable quote, and log which one is in use
+- [ ] First verify what option quote data the Alpaca account provides
+- [ ] Use a quote for the same ticker, strike and expiration as the modeled call
+- [ ] From a usable midpoint, solve for the volatility that makes the Chunk 1 pricer reproduce the price (bracketed bisection is enough)
+- [ ] Log whether each volatility came from a quote or the configured fallback
+- [ ] A stale quote, bad market or price the model cannot reproduce causes a visible fallback
+- [ ] Record the opening premium and opening volatility at inception. Later volatility updates change the hedge target but never the premium collected.
 
-Tests:
+Done when:
 
-- [ ] Price to implied volatility round trip
-- [ ] No solution (price below intrinsic value) returns an error
-- [ ] Stale option quote does not silently feed the hedger
+- [ ] A price generated from a known volatility round-trips through the solver
+- [ ] Stale or invalid option quotes produce the documented fallback
 
-## Chunk 6 - P&L tracking and validation
+## Chunk 6 - Reconcile P&L and run the experiment
 
-Goal: measure how well the hedge did and compare with theory.
+Goal: measure how well the hedge worked, and show how band size changes it.
 
 Build:
 
-- [ ] Ledger P&L: cash + shares x price - option payoff owed
-- [ ] Increment P&L: premium + sum of shares x price change - payoff owed (as in `hedge_sim.py`)
-- [ ] Predicted P&L: sum of 0.5 x gamma x S^2 x (priced vol^2 - realized vol^2) x dt
-- [ ] A session report comparing the three
+- [ ] Ledger P&L: premium, cash, fills and marked stock value
+- [ ] Increment P&L: gains and losses from the shares held during each stock move
+- [ ] At expiry both subtract the actual modeled call payoff. Before expiry, report marked P&L using the call's remaining model value.
+- [ ] Use the same marks and cost assumptions for both. With zero costs and fills at the mark they must agree. Fills away from the mark and fees are accounted for explicitly.
+- [ ] Compare against the gamma-and-volatility prediction on controlled simulations with fixed pricing volatility
+- [ ] Seeded experiment: the same stock paths run against several hedge bands
 
-Tests:
+Report for each band:
 
-- [ ] With zero costs the ledger and increment P&L agree
-- [ ] With costs they differ by exactly the costs paid
-- [ ] A synthetic path reproduces the Python result
-- [ ] Averaged over many paths, mean P&L equals C(priced vol) - C(real vol)
+| Metric | What it answers |
+|---|---|
+| Mean P&L | Did the result line up with the modeled premium and realized volatility? |
+| P&L standard deviation | How much did the result vary across paths? |
+| Rebalances and shares traded | How much trading did each band need? |
+| P&L after modeled costs | How much did execution costs change the trade-off? |
 
-Known limit: one live session is one path, so it can confirm sign and rough size
-but not precision.
+Done when:
+
+- [ ] A hand-calculated path reconciles exactly
+- [ ] A synthetic path matches Python
+- [ ] A seeded experiment shows how band size affects hedge error and trading activity
+- [ ] For the matched-volatility simulation, the mean is consistent with zero relative to its Monte Carlo standard error
+
+## Demo
+
+Show the same quote stream in two short runs. In the first, walk through a quote,
+the delta, the share target, a paper fill and the resulting P&L. In the second,
+force a stale quote or an uncertain order response and show why the system
+pauses. Finish with the band comparison: how much hedge accuracy was gained for
+the extra trading.
 
 ## V1 checklist
 
 - [x] Pricer matches the Python reference
-- [ ] Live delta logged without affecting recording
-- [ ] Rebalance decisions logged
-- [ ] Paper orders are off by default and limited by the risk check
+- [ ] Ticker is configurable and live delta is logged without affecting recording
+- [ ] Rebalance decisions logged in log-only mode
+- [ ] Paper orders are off by default, limited by the risk check, and safe after a timeout
 - [ ] Every rejection, order change and fill is logged
-- [ ] P&L comparison produced for at least one real session
+- [ ] Implied volatility with a visible fallback
+- [ ] Two P&L calculations reconcile and the band experiment is reported
 - [ ] No credentials in code, logs or fixtures
 - [ ] Recorder tests keep passing under both sanitizer presets
 
-## Later ideas (not started)
+## After V1 (not started)
 
-- Replay the recorded file through the hedger offline
-- Spread and slippage model for simulated fills
-- Monte Carlo in C++ (the Python version already exists)
-- Gamma or vega hedging
+Finish the single-position workflow first. Long calls and puts can reuse the hedge
+loop with different payoffs and signed deltas. Several tickers at once need a
+separate order, position and P&L lifecycle per symbol, so they come later.
+
+Other ideas: replay a recording through the hedger offline, a spread and slippage
+model for simulated fills, gamma or vega hedging.
 
 ## The next task
 
