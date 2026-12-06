@@ -13,7 +13,9 @@ namespace vanta {
 // What the hedger learned from one usable quote.
 struct DeltaReading {
     std::int64_t quote_time_ns = 0;
-    std::int64_t age_ns = 0;           // clock time minus quote time, when the quote was read
+    std::int64_t age_ns = 0;  // clock time minus quote time, when the quote was read
+    std::int64_t bid_ticks = 0;
+    std::int64_t ask_ticks = 0;
     double mid_price = 0.0;            // dollars
     double years_left = 0.0;           // until the modeled call expires
     double delta = 0.0;                // per share, from 0 to 1

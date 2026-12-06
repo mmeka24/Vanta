@@ -58,6 +58,8 @@ TEST_CASE("an at-the-money quote gives the Python reference delta", "[delta]") {
     CHECK_THAT(r->delta, WithinAbs(0.5171506932193899, 1e-12));  // tools/hedge_sim.py
     CHECK(r->age_ns == 0);
     CHECK_FALSE(r->after_dropped_ticks);
+    CHECK(r->bid_ticks == 999'900);
+    CHECK(r->ask_ticks == 1'000'100);
 }
 
 TEST_CASE("a one-day call with the stock at 101 gives the Python reference delta", "[delta]") {

@@ -34,6 +34,8 @@ std::variant<DeltaReading, QuoteSkipped> DeltaTracker::onQuote(const Quote& quot
     DeltaReading reading;
     reading.quote_time_ns = quote.time_ns;
     reading.age_ns = age_ns;
+    reading.bid_ticks = quote.bid_ticks;
+    reading.ask_ticks = quote.ask_ticks;
     reading.mid_price =
         static_cast<double>(quote.bid_ticks + quote.ask_ticks) / (2.0 * ticks_per_dollar);
     reading.years_left = static_cast<double>(config_.expiration_ns - quote.time_ns) / kNanosPerYear;
