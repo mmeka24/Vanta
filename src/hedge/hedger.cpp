@@ -52,6 +52,8 @@ std::string formatHedgeEvent(const HedgeEvent& event) {
         out << "rejected quote reason=" << describe(rejected->reason);
     } else if (const auto* dropped = std::get_if<DroppedTicks>(&event)) {
         out << "dropped ticks count=" << dropped->count << " (the data has a gap)";
+    } else if (const auto* link = std::get_if<LinkDown>(&event)) {
+        out << "market data connection dropped count=" << link->count << " (the data has a gap)";
     } else if (const auto* decision = std::get_if<RebalanceDecision>(&event)) {
         const Decision& d = decision->decision;
         const std::int64_t gap = d.target_shares - d.held_shares;
@@ -103,8 +105,18 @@ void Hedger::reportNewDrops() {
     }
 }
 
+void Hedger::reportLinkChanges() {
+    const std::uint64_t disconnects = ticks_.disconnects();
+    if (disconnects > seen_disconnects_) {
+        sink_(LinkDown{disconnects - seen_disconnects_});
+        data_gap_ = true;
+        seen_disconnects_ = disconnects;
+    }
+}
+
 TradingContext Hedger::context() const {
     TradingContext context;
+    context.link_up = ticks_.linkUp();
     context.data_gap = data_gap_;
     context.now_ns = clock_.nowNanos();
     return context;
@@ -125,6 +137,7 @@ void Hedger::decideAndAct(const DeltaReading& reading) {
 void Hedger::run() {
     while (std::optional<Tick> tick = ticks_.pop()) {
         reportNewDrops();
+        reportLinkChanges();
         executor_.poll(context(), sink_);
 
         const QuoteParseResult parsed = parseQuotes(tick->payload, symbol_);
@@ -142,6 +155,7 @@ void Hedger::run() {
         }
     }
     reportNewDrops();  // anything dropped after the last tick was read
+    reportLinkChanges();
     executor_.poll(context(), sink_);
 }
 

@@ -31,6 +31,7 @@ class Hedger {
 
   private:
     void reportNewDrops();
+    void reportLinkChanges();
     TradingContext context() const;
     void decideAndAct(const DeltaReading& reading);
 
@@ -42,7 +43,9 @@ class Hedger {
     Executor& executor_;
     HedgeSink sink_;
     std::uint64_t seen_drops_ = 0;
-    bool data_gap_ = false;  // set by dropped ticks, cleared after the next decision
+    std::uint64_t seen_disconnects_ = 0;
+    bool data_gap_ =
+        false;  // set by dropped ticks or a disconnect, cleared after the next decision
 };
 
 }  // namespace vanta

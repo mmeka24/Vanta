@@ -156,6 +156,9 @@ bool AlpacaRecorder::recordOneConnection(const std::atomic<bool>& stop_requested
     }
 
     socket->stop();  // after this, no more callbacks arrive
+    if (ticks_ != nullptr) {
+        ticks_->markLinkDown();
+    }
 
     std::lock_guard lock(mutex_);
     return authenticated_;
@@ -203,6 +206,9 @@ void AlpacaRecorder::onMessage(IWebSocket& socket, std::string_view text) {
             break;
         case AlpacaMessage::kSubscribed:
             spdlog::info("subscribed to {} quotes and trades", config_.symbol);
+            if (ticks_ != nullptr) {
+                ticks_->markLinkUp();
+            }
             break;
         case AlpacaMessage::kMarketData: {
             // One arrival time, shared by the recording and the hedger's copy.

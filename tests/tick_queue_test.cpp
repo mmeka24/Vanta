@@ -60,3 +60,26 @@ TEST_CASE("after close the consumer drains what is left, then stops", "[tick_que
     queue.publish({2, "late"});  // closed: counted as a drop
     CHECK(queue.dropped() == 1);
 }
+
+TEST_CASE("the link starts down, goes up, and counts only real drops", "[tick_queue][link]") {
+    TickQueue queue(2);
+    CHECK_FALSE(queue.linkUp());
+    CHECK(queue.disconnects() == 0);
+
+    queue.markLinkDown();  // never was up: not a drop
+    CHECK(queue.disconnects() == 0);
+
+    queue.markLinkUp();
+    CHECK(queue.linkUp());
+
+    queue.markLinkDown();
+    CHECK_FALSE(queue.linkUp());
+    CHECK(queue.disconnects() == 1);
+
+    queue.markLinkDown();  // already down: not another drop
+    CHECK(queue.disconnects() == 1);
+
+    queue.markLinkUp();
+    queue.markLinkDown();
+    CHECK(queue.disconnects() == 2);
+}

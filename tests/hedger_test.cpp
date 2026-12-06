@@ -209,3 +209,101 @@ TEST_CASE("events format as one readable line each", "[hedger][format]") {
           "rejected quote reason=crossed");
     CHECK(formatHedgeEvent(DroppedTicks{3}) == "dropped ticks count=3 (the data has a gap)");
 }
+
+namespace {
+
+// Remembers what the hedger told it, and never trades.
+class SpyExecutor final : public Executor {
+  public:
+    ExecutionMode mode() const override {
+        return ExecutionMode::kLogOnly;
+    }
+
+    std::int64_t heldShares() const override {
+        return 0;
+    }
+
+    std::int64_t cashTicks() const override {
+        return 0;
+    }
+
+    void poll(const TradingContext& context, const HedgeSink&) override {
+        polls.push_back(context);
+    }
+
+    void onDecision(const Decision&, const DeltaReading&, const TradingContext& context,
+                    const HedgeSink&) override {
+        decisions.push_back(context);
+    }
+
+    std::vector<TradingContext> polls;
+    std::vector<TradingContext> decisions;
+};
+
+}  // namespace
+
+TEST_CASE("a connection drop is reported and flags only the next decision", "[hedger][link]") {
+    ManualClock clock(kQuoteTime);
+    TickQueue ticks(8);
+    ticks.markLinkUp();
+    ticks.markLinkDown();  // dropped once...
+    ticks.markLinkUp();    // ...and healed before the hedger looked
+    ticks.publish({0, quote("AAPL", "99.99", "100.01", timeAt(0))});
+    ticks.publish({0, quote("AAPL", "99.99", "100.01", timeAt(0))});
+    ticks.close();
+
+    SpyExecutor spy;
+    std::vector<HedgeEvent> events;
+    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks, spy,
+                  [&events](const HedgeEvent& event) { events.push_back(event); });
+    hedger.run();
+
+    REQUIRE_FALSE(events.empty());
+    const auto* down = std::get_if<LinkDown>(&events[0]);
+    REQUIRE(down != nullptr);
+    CHECK(down->count == 1);
+
+    REQUIRE(spy.decisions.size() == 2);
+    CHECK(spy.decisions[0].link_up);
+    CHECK(spy.decisions[0].data_gap);
+    CHECK_FALSE(spy.decisions[1].data_gap);  // the gap is flagged once
+
+    CHECK(spy.polls.size() == 3);  // once per tick, and once when the hedger stops
+}
+
+TEST_CASE("the executor is told when the link is down right now", "[hedger][link]") {
+    ManualClock clock(kQuoteTime);
+    TickQueue ticks(8);
+    ticks.markLinkUp();
+    ticks.markLinkDown();
+    ticks.publish({0, quote("AAPL", "99.99", "100.01", timeAt(0))});
+    ticks.close();
+
+    SpyExecutor spy;
+    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks, spy, [](const HedgeEvent&) {});
+    hedger.run();
+
+    REQUIRE(spy.decisions.size() == 1);
+    CHECK_FALSE(spy.decisions[0].link_up);
+}
+
+TEST_CASE("dropped ticks flag the next decision as a gap", "[hedger][drops]") {
+    ManualClock clock(kQuoteTime);
+    TickQueue ticks(1);
+    ticks.markLinkUp();
+    ticks.publish({0, quote("AAPL", "99.99", "100.01", timeAt(0))});
+    ticks.publish({0, "lost"});  // dropped
+    ticks.close();
+
+    SpyExecutor spy;
+    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks, spy, [](const HedgeEvent&) {});
+    hedger.run();
+
+    REQUIRE(spy.decisions.size() == 1);
+    CHECK(spy.decisions[0].data_gap);
+}
+
+TEST_CASE("the link-down line says what happened", "[hedger][format]") {
+    CHECK(formatHedgeEvent(LinkDown{2}) ==
+          "market data connection dropped count=2 (the data has a gap)");
+}

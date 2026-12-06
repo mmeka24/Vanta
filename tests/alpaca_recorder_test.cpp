@@ -241,3 +241,16 @@ TEST_CASE("a full hedger queue never delays recording", "[alpaca][recorder][tick
     CHECK(run.get() == expected);
     CHECK(ticks.dropped() == 1);
 }
+
+TEST_CASE("the recorder tells the hedger queue when the connection drops",
+          "[alpaca][recorder][link]") {
+    const auto path = std::filesystem::temp_directory_path() / "vanta_test_link.ndjson";
+
+    // The scripted session subscribes twice: the first connection is dropped by
+    // the server, the second ends when the recorder is told to stop.
+    vanta::TickQueue ticks(16);
+    recordOnce(path, &ticks);
+
+    CHECK(ticks.disconnects() == 2);
+    CHECK_FALSE(ticks.linkUp());
+}

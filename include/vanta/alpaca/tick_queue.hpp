@@ -53,9 +53,32 @@ class TickQueue {
         return dropped_.load(std::memory_order_relaxed);
     }
 
+    // The recorder tells the hedger whether the market-data connection is up. A
+    // disconnect also bumps a counter, so a drop that has already healed (down,
+    // then up again before the hedger looked) is still noticed.
+    void markLinkUp() {
+        link_up_.store(true);
+    }
+
+    void markLinkDown() {
+        if (link_up_.exchange(false)) {
+            disconnects_.fetch_add(1);
+        }
+    }
+
+    bool linkUp() const {
+        return link_up_.load();
+    }
+
+    std::uint64_t disconnects() const {
+        return disconnects_.load();
+    }
+
   private:
     BoundedQueue<Tick> queue_;
     std::atomic<std::uint64_t> dropped_{0};
+    std::atomic<bool> link_up_{false};
+    std::atomic<std::uint64_t> disconnects_{0};
 };
 
 }  // namespace vanta

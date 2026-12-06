@@ -22,6 +22,11 @@ struct DroppedTicks {
     std::uint64_t count = 0;
 };
 
+// The market-data connection dropped this many times since the hedger last looked.
+struct LinkDown {
+    std::uint64_t count = 0;
+};
+
 // How the hedger acts on its decisions.
 enum class ExecutionMode {
     kLogOnly,    // decisions are logged and nothing else happens
@@ -47,7 +52,7 @@ struct FillEvent {
 };
 
 // Everything the hedger reports, in the order it happens.
-using HedgeEvent = std::variant<DeltaReading, QuoteSkipped, QuoteRejected, DroppedTicks,
+using HedgeEvent = std::variant<DeltaReading, QuoteSkipped, QuoteRejected, DroppedTicks, LinkDown,
                                 RebalanceDecision, FillEvent>;
 using HedgeSink = std::function<void(const HedgeEvent&)>;
 
