@@ -1,0 +1,32 @@
+#pragma once
+
+#include <functional>
+#include <vector>
+
+#include "vanta/alpaca/http.hpp"
+
+// An HTTP transport for tests: records every request and answers with whatever
+// the test has set. No network.
+class FakeTransport final : public vanta::IHttpTransport {
+  public:
+    std::vector<vanta::HttpRequest> requests;
+    vanta::HttpResponse next;  // what the next send() returns
+
+    vanta::HttpResponse send(const vanta::HttpRequest& request) override {
+        requests.push_back(request);
+        return next;
+    }
+
+    // A reply with a status and a body.
+    void reply(int status, const std::string& body = "") {
+        next = vanta::HttpResponse{status, body, false, ""};
+    }
+
+    void replyTimeout() {
+        next = vanta::HttpResponse{0, "", true, "timed out"};
+    }
+
+    void replyNoConnection() {
+        next = vanta::HttpResponse{0, "", false, "Unable to connect"};
+    }
+};

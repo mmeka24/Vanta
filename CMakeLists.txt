@@ -99,6 +99,7 @@ target_link_libraries(
 
 add_library(
     vanta_alpaca STATIC
+    src/alpaca/broker.cpp
     src/alpaca/config.cpp
     src/alpaca/protocol.cpp
     src/alpaca/quote.cpp

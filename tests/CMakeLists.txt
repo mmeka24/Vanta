@@ -16,7 +16,8 @@ add_executable(
     hedger_test.cpp
     decision_test.cpp
     executor_test.cpp
-    hedger_decision_test.cpp)
+    hedger_decision_test.cpp
+    alpaca_broker_test.cpp)
 target_include_directories(vanta_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vanta_tests PRIVATE vanta_hedge vanta_alpaca vanta_pricing
                                           nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
