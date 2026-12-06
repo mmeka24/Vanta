@@ -68,7 +68,8 @@ std::vector<HedgeEvent> runHedger(const std::string& symbol,
     ticks.close();
 
     std::vector<HedgeEvent> events;
-    Hedger hedger(symbol, thirtyDayCall(), clock, ticks,
+    LogOnlyExecutor executor;
+    Hedger hedger(symbol, thirtyDayCall(), clock, ticks, executor,
                   [&events](const HedgeEvent& event) { events.push_back(event); });
     hedger.run();
     return events;
@@ -79,7 +80,7 @@ std::vector<HedgeEvent> runHedger(const std::string& symbol,
 TEST_CASE("a good quote produces the reference delta", "[hedger]") {
     const auto events = runHedger("AAPL", {quote("AAPL", "99.99", "100.01", timeAt(0))});
 
-    REQUIRE(events.size() == 1);
+    REQUIRE(events.size() == 2);  // the reading, then the decision made from it
     const auto* reading = std::get_if<DeltaReading>(&events[0]);
     REQUIRE(reading != nullptr);
     CHECK_THAT(reading->delta, WithinAbs(0.5171506932193899, 1e-12));  // tools/hedge_sim.py
@@ -89,9 +90,9 @@ TEST_CASE("a second ticker works end to end", "[hedger][symbol]") {
     const auto events = runHedger("MSFT", {quote("MSFT", "99.99", "100.01", timeAt(0)),
                                            quote("AAPL", "99.99", "100.01", timeAt(1))});
 
-    REQUIRE(events.size() == 2);
+    REQUIRE(events.size() == 3);  // reading, decision, then the AAPL quote refused
     CHECK(std::holds_alternative<DeltaReading>(events[0]));
-    const auto* rejected = std::get_if<QuoteRejected>(&events[1]);
+    const auto* rejected = std::get_if<QuoteRejected>(&events[2]);
     REQUIRE(rejected != nullptr);
     CHECK(rejected->reason == QuoteReject::kWrongSymbol);
 }
@@ -118,12 +119,12 @@ TEST_CASE("an out-of-order quote is skipped and the next good one works", "[hedg
          quote("AAPL", "99.99", "100.01", timeAt(3))},
         kQuoteTime + 3 * kSecond);
 
-    REQUIRE(events.size() == 3);
+    REQUIRE(events.size() == 5);  // reading, decision, skipped, reading, decision
     CHECK(std::holds_alternative<DeltaReading>(events[0]));
-    const auto* skipped = std::get_if<QuoteSkipped>(&events[1]);
+    const auto* skipped = std::get_if<QuoteSkipped>(&events[2]);
     REQUIRE(skipped != nullptr);
     CHECK(skipped->reason == SkipReason::kOutOfOrder);
-    CHECK(std::holds_alternative<DeltaReading>(events[2]));
+    CHECK(std::holds_alternative<DeltaReading>(events[3]));
 }
 
 TEST_CASE("a stale quote is skipped", "[hedger][stale]") {
@@ -153,11 +154,12 @@ TEST_CASE("dropped ticks are reported even though the queue was full", "[hedger]
     ticks.close();
 
     std::vector<HedgeEvent> events;
-    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks,
+    LogOnlyExecutor executor;
+    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks, executor,
                   [&events](const HedgeEvent& event) { events.push_back(event); });
     hedger.run();
 
-    REQUIRE(events.size() == 2);
+    REQUIRE(events.size() == 3);  // the drop notice, the reading, the decision
     const auto* dropped = std::get_if<DroppedTicks>(&events[0]);
     REQUIRE(dropped != nullptr);
     CHECK(dropped->count == 2);
@@ -170,7 +172,8 @@ TEST_CASE("a hedger thread keeps up with a producer", "[hedger][threads]") {
     ManualClock clock(kQuoteTime + kSecond);
     TickQueue ticks(1024);
     std::vector<HedgeEvent> events;
-    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks,
+    LogOnlyExecutor executor;
+    Hedger hedger("AAPL", thirtyDayCall(), clock, ticks, executor,
                   [&events](const HedgeEvent& event) { events.push_back(event); });
 
     std::thread hedger_thread([&hedger] { hedger.run(); });

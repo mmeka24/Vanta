@@ -4,8 +4,8 @@
 // Settings come from environment variables; see vanta/alpaca/config.hpp.
 //
 // If VANTA_STRIKE is also set, a hedger thread watches the same quotes and logs
-// the delta of one hypothetical short call; see vanta/hedge/config.hpp. It places
-// no orders. Without VANTA_STRIKE the program only records.
+// the delta of one hypothetical short call and the hedge decision it implies; see
+// vanta/hedge/config.hpp. It places no orders. Without VANTA_STRIKE the program only records.
 
 #include <atomic>
 #include <csignal>
@@ -64,15 +64,16 @@ int main(int argc, char* argv[]) {
 
     // The hedger gets its own copy of every tick. Its queue never blocks the recorder.
     vanta::TickQueue ticks(1024);
+    vanta::LogOnlyExecutor executor;  // decisions are logged; no orders are placed
     std::unique_ptr<vanta::Hedger> hedger;
     std::thread hedger_thread;
     if (hedge_config) {
         recorder.setTickQueue(&ticks);
-        hedger = std::make_unique<vanta::Hedger>(config.symbol, *hedge_config, vanta::systemClock(),
-                                                 ticks, [](const vanta::HedgeEvent& event) {
-                                                     spdlog::info("hedge: {}",
-                                                                  vanta::formatHedgeEvent(event));
-                                                 });
+        hedger = std::make_unique<vanta::Hedger>(
+            config.symbol, *hedge_config, vanta::systemClock(), ticks, executor,
+            [](const vanta::HedgeEvent& event) {
+                spdlog::info("hedge: {}", vanta::formatHedgeEvent(event));
+            });
         hedger_thread = std::thread([&hedger] { hedger->run(); });
         spdlog::info("hedger on: short {} call, strike {:.4f}, {} contract(s), volatility {:.2f}",
                      config.symbol,
