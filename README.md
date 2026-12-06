@@ -69,6 +69,18 @@ Each quote produces a log line such as
 Quotes that are malformed, crossed, for another ticker, out of order, stale or
 after expiration are logged with a reason and never produce a delta.
 
+## Check it against a live stream
+
+`tools/live_check.sh [seconds]` runs the recorder and hedger for a few seconds and
+reports how many quotes were recorded, how many produced a delta, why the rest were
+skipped or rejected, and whether any credential leaked into the output. It prints
+`RESULT: PASS` or `RESULT: FAIL`.
+
+By default it uses Alpaca's test stream and the fake ticker `FAKEPACA`, which sends
+data at any hour. Keys come from the environment or from `~/.vanta_env` (lines like
+`export APCA_API_KEY_ID=...`, kept outside the repo, `chmod 600`). The header of the
+script shows how to point it at real AAPL during market hours.
+
 ## Run the Python reference
 
 ```
