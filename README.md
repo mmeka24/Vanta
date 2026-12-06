@@ -10,7 +10,8 @@ not a trading strategy. Alpaca paper trading only.
 
 - Working: the market-data recorder (`vanta_recorder`), the C++ Black-Scholes
   call pricer, and a hedger thread that turns live quotes into logged deltas. 76
-  tests pass. The hedger has not yet been run against the live stream.
+  tests pass. The hedger passed a check on Alpaca's test stream; it has not yet
+  been run on real AAPL during market hours.
 - No orders are placed yet. Next: rebalance decisions (log-only), then paper
   orders, implied volatility and a P&L check. See `TASKS.md`.
 - `tools/hedge_sim.py` is the Python reference simulation used to check the math.

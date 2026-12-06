@@ -128,5 +128,6 @@ With costs they differ by exactly the costs paid. A third number, the theoretica
 - One live session is one price path, so it cannot prove a hedge is good.
 - One ticker per run (AAPL by default, set with `VANTA_SYMBOL`). Several tickers at
   once are not planned for v1.
-- The hedger's delta logging has not been run against the live stream yet, and a
-  disconnect only shows up as quotes going stale until Chunk 4 adds a connection state.
+- The hedger's delta logging passed on Alpaca's test stream but has not been run on
+  real AAPL at market volume, and a disconnect only shows up as quotes going stale
+  until Chunk 4 adds a connection state.
