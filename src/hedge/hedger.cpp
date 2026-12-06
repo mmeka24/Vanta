@@ -20,6 +20,40 @@ const char* describe(SkipReason reason) {
     return "unknown";
 }
 
+const char* describe(ExecutionKind kind) {
+    switch (kind) {
+        case ExecutionKind::kSubmitting:
+            return "submitting";
+        case ExecutionKind::kAccepted:
+            return "accepted";
+        case ExecutionKind::kPartiallyFilled:
+            return "partially_filled";
+        case ExecutionKind::kFilled:
+            return "filled";
+        case ExecutionKind::kCanceled:
+            return "canceled";
+        case ExecutionKind::kBrokerRejected:
+            return "broker_rejected";
+        case ExecutionKind::kRiskRejected:
+            return "risk_rejected";
+        case ExecutionKind::kWaitingOnOrder:
+            return "waiting_on_order";
+        case ExecutionKind::kUnconfirmed:
+            return "unconfirmed";
+        case ExecutionKind::kReconciled:
+            return "reconciled";
+        case ExecutionKind::kNotPlaced:
+            return "not_placed";
+        case ExecutionKind::kReconcileFailed:
+            return "reconcile_failed";
+        case ExecutionKind::kTradingDisabled:
+            return "trading_disabled";
+        case ExecutionKind::kBlocked:
+            return "blocked";
+    }
+    return "unknown";
+}
+
 const char* describe(QuoteReject reason) {
     switch (reason) {
         case QuoteReject::kMalformed:
@@ -52,6 +86,14 @@ std::string formatHedgeEvent(const HedgeEvent& event) {
         out << "rejected quote reason=" << describe(rejected->reason);
     } else if (const auto* dropped = std::get_if<DroppedTicks>(&event)) {
         out << "dropped ticks count=" << dropped->count << " (the data has a gap)";
+    } else if (const auto* notice = std::get_if<ExecutionNotice>(&event)) {
+        out << "execution " << describe(notice->kind);
+        if (!notice->order_id.empty()) {
+            out << " order=" << notice->order_id;
+        }
+        if (!notice->detail.empty()) {
+            out << " " << notice->detail;
+        }
     } else if (const auto* link = std::get_if<LinkDown>(&event)) {
         out << "market data connection dropped count=" << link->count << " (the data has a gap)";
     } else if (const auto* decision = std::get_if<RebalanceDecision>(&event)) {
