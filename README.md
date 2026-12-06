@@ -10,7 +10,7 @@ not a trading strategy. Alpaca paper trading only.
 
 - Working: the market-data recorder (`vanta_recorder`), the C++ Black-Scholes
   call pricer, and a hedger thread that turns live quotes into deltas and
-  rebalance decisions. 150 tests pass. The hedger passed a check on Alpaca's test
+  rebalance decisions. 166 tests pass. The hedger passed a check on Alpaca's test
   stream; it has not yet been run on real AAPL during market hours.
 - Paper orders are built and tested against a fake broker, and are off unless you
   ask. The order code has never talked to real Alpaca: the first real paper order

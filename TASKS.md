@@ -157,7 +157,7 @@ Notes on Chunk 3:
 
 - Log-only mode keeps the actual position at zero, so every reading is compared against zero shares held and logs `would buy N` whenever the target is more than the band above zero. That is what the spec asks for, and it is noisy.
 - `FakeFillExecutor` (fills at an explicit price: the midpoint, or across the spread) is used in the tests. It is not wired into the binary.
-- The "no broker calls" check holds by construction: the log-only and fake-fill executors have no broker, and the replay tests build none.
+- "No broker calls" is tested through the whole stack: with orders off, a run of the real hedger never builds a transport or broker and a pretend Alpaca sees zero requests.
 
 ## Chunk 4 - Paper execution and uncertain orders (done except the manual paper session)
 
@@ -188,7 +188,7 @@ To try it (paper keys, market hours): set the recorder and hedger variables from
 
 Limits found while building it:
 
-- The real broker and HTTP code have never talked to Alpaca. Request and reply shapes follow Alpaca's documentation and are tested against a fake transport and an HTTP server inside the test. The first real order is the manual paper session above.
+- The real broker and HTTP code have never talked to Alpaca. Request and reply shapes follow Alpaca's documentation and are tested against a fake transport, an HTTP server inside the test, and a pretend Alpaca REST server driven through the real hedger, executor and broker together. The first real order is the manual paper session above.
 - Orders are day limit orders at the ask (buys) or bid (sells), rounded to the cent. There is no cancel. An order placed after hours stays open until the market opens, and an order unresolved for two minutes turns trading off for the rest of the run, so it needs a person.
 - A 401 or 403 both mean "keys refused" and turn trading off. Alpaca also uses 403 for insufficient buying power, so that case turns trading off too, on purpose.
 - The broker is only asked about an open order when a tick arrives, at most once a second, and once more at shutdown. In a quiet market an open order is not re-checked until the next tick.
