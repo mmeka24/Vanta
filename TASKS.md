@@ -75,6 +75,7 @@ Still to check by hand:
 - [ ] Record a real market-hours session and inspect the lines
 - [ ] Decide on fsync or document the accepted last-write-loss window
 - [ ] Watch CI pass
+- [ ] Run the hedger against the live stream and read its log lines against a real quote
 
 ## Chunk 1 - Black-Scholes pricer in C++ (done)
 
@@ -93,33 +94,45 @@ Default inputs (stock 100, strike 100, 30 days, volatility 0.30) give a premium 
 3.43014 per share and a delta of 0.51715. For one 100-share contract that is a
 hedge target of 52 long shares.
 
-## Chunk 2 - Configurable ticker and delta from live quotes
+## Chunk 2 - Configurable ticker and delta from live quotes (done, not yet run live)
 
 Goal: the hedger reads live quotes without disturbing the recorder, and logs delta
 for the configured ticker.
 
 Build:
 
-- [ ] Configuration for ticker (default AAPL), strike, expiration timestamp, contract count and initial volatility
-- [ ] The configured ticker is the single source for the data subscription, quote validation, hedge position and eventual order symbol. Replace the AAPL-only check in `config.cpp` with a ticker-format check.
-- [ ] A `BoundedQueue::tryPush` that never blocks, a hedger queue and a hedger thread. Every tick reaches both the recorder and the hedger.
-- [ ] If the hedger queue is full: count the drop and flag the data as stale through a signal (for example an atomic) that still reaches the hedger when its queue is full
-- [ ] The raw recording path stays independent of the hedger
-- [ ] The hedger parses bid, ask, symbol and timestamp into fixed-point prices, then computes the midpoint and time left
-- [ ] Log the quote, its age and the resulting delta
-- [ ] An injectable clock drives expiration and freshness checks so tests can advance time without waiting
-- [ ] Document the fixed-point to floating-point conversion used for the pricer
+- [x] Configuration for ticker (default AAPL), strike, expiration timestamp, contract count and initial volatility
+- [x] The configured ticker is the single source for the data subscription, quote validation, hedge position and eventual order symbol. Replace the AAPL-only check in `config.cpp` with a ticker-format check.
+- [x] A `BoundedQueue::tryPush` that never blocks, a hedger queue and a hedger thread. Every tick reaches both the recorder and the hedger.
+- [x] If the hedger queue is full: count the drop and flag the data as stale through a signal (for example an atomic) that still reaches the hedger when its queue is full
+- [x] The raw recording path stays independent of the hedger
+- [x] The hedger parses bid, ask, symbol and timestamp into fixed-point prices, then computes the midpoint and time left
+- [x] Log the quote, its age and the resulting delta
+- [x] An injectable clock drives expiration and freshness checks so tests can advance time without waiting
+- [x] Document the fixed-point to floating-point conversion used for the pricer
 
 Why a second queue: `pop()` removes the item, so two threads sharing one queue
 would each see different ticks and the recorder would lose data.
 
 Done when:
 
-- [ ] The same fixture gives byte-identical recorder output with the hedger attached or detached
-- [ ] A full hedge queue cannot delay recording
-- [ ] A second ticker works in a test
-- [ ] Malformed, crossed, out-of-order and wrong-symbol quotes never drive a hedge decision
-- [ ] The existing recorder tests still pass
+- [x] The same fixture gives byte-identical recorder output with the hedger attached or detached
+- [x] A full hedge queue cannot delay recording
+- [x] A second ticker works in a test
+- [x] Malformed, crossed, out-of-order and wrong-symbol quotes never drive a hedge decision
+- [x] The existing recorder tests still pass
+
+To try it (needs paper keys and market hours): set the recorder variables from the
+README plus `VANTA_STRIKE` and `VANTA_EXPIRATION`, and run `vanta_recorder`. The
+hedger logs one `hedge:` line per quote. The order symbol follows the same ticker
+when orders arrive in Chunk 4.
+
+Limits found while building it:
+
+- A dropped tick is reported on the next reading, even if the dropped ticks came after that one. It is a cautious "the data has a gap" flag, not an exact position in the stream.
+- A disconnect is not signaled to the hedger. It only shows up as quotes going stale. Chunk 4 adds an explicit connection state.
+- Quote age compares the local clock with the exchange timestamp, so clock skew changes the age. A quote from the future is not rejected.
+- Only unit tests and a config smoke test have run. It has not been run against the live Alpaca stream, so the quote field names are still from Alpaca's documentation.
 
 ## Chunk 3 - Turn delta into a trade decision (log-only)
 
@@ -242,4 +255,4 @@ model for simulated fills, gamma or vega hedging.
 
 ## The next task
 
-Chunk 2.
+Chunk 3.
