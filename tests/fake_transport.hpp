@@ -10,10 +10,16 @@
 class FakeTransport final : public vanta::IHttpTransport {
   public:
     std::vector<vanta::HttpRequest> requests;
+    // Optional second record that outlives the transport, for tests where the
+    // transport is handed over and may be destroyed.
+    std::vector<vanta::HttpRequest>* shared_log = nullptr;
     vanta::HttpResponse next;  // what the next send() returns
 
     vanta::HttpResponse send(const vanta::HttpRequest& request) override {
         requests.push_back(request);
+        if (shared_log != nullptr) {
+            shared_log->push_back(request);
+        }
         return next;
     }
 

@@ -20,7 +20,8 @@ add_executable(
     alpaca_broker_test.cpp
     ix_http_test.cpp
     risk_test.cpp
-    paper_executor_test.cpp)
+    paper_executor_test.cpp
+    trading_test.cpp)
 target_include_directories(vanta_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vanta_tests PRIVATE vanta_hedge vanta_alpaca vanta_pricing
                                           nlohmann_json::nlohmann_json ixwebsocket::ixwebsocket

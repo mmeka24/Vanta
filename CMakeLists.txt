@@ -117,7 +117,7 @@ target_link_libraries(vanta_pricing PUBLIC vanta_warnings vanta_sanitizers)
 
 add_library(vanta_hedge STATIC src/hedge/config.cpp src/hedge/decision.cpp src/hedge/executor.cpp
                                src/hedge/delta_tracker.cpp
-                               src/hedge/hedger.cpp src/hedge/paper_executor.cpp src/hedge/risk.cpp)
+                               src/hedge/hedger.cpp src/hedge/paper_executor.cpp src/hedge/risk.cpp src/hedge/trading.cpp)
 target_link_libraries(vanta_hedge PUBLIC vanta_alpaca vanta_pricing)
 
 # ---------------------------------------------------------------------------

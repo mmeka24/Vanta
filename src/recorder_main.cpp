@@ -30,6 +30,7 @@
 #include "vanta/hedge/config.hpp"
 #include "vanta/hedge/hedger.hpp"
 #include "vanta/hedge/paper_executor.hpp"
+#include "vanta/hedge/trading.hpp"
 
 namespace {
 
@@ -71,35 +72,22 @@ int main(int argc, char* argv[]) {
     // The hedger gets its own copy of every tick. Its queue never blocks the recorder.
     // Declared in this order so the hedger is destroyed before what it uses.
     vanta::TickQueue ticks(1024);
-    std::unique_ptr<vanta::IHttpTransport> transport;
-    std::unique_ptr<vanta::AlpacaBroker> broker;
-    std::unique_ptr<vanta::Executor> executor;
+    vanta::TradingStack trading;
     std::unique_ptr<vanta::Hedger> hedger;
     std::thread hedger_thread;
     if (hedge_config) {
-        vanta::PaperConfig paper;
-        paper.limits.max_order_shares = hedge_config->max_order_shares;
-        paper.limits.max_position_shares = hedge_config->max_position_shares;
-        paper.limits.max_quote_age_ns = hedge_config->max_quote_age_ns;
-
-        if (hedge_config->orders_enabled) {
-            transport = vanta::makeIxHttpTransport();
-            try {
-                broker = std::make_unique<vanta::AlpacaBroker>(
-                    *transport, config.key_id, config.secret_key, hedge_config->trading_url);
-            } catch (const std::invalid_argument& error) {
-                spdlog::error("configuration error: {}", error.what());
-                return 2;
-            }
+        try {
+            // The run id keeps client order ids unique from one run to the next.
+            trading = vanta::makeTradingStack(*hedge_config, config,
+                                              std::to_string(vanta::systemClock().nowNanos()));
+        } catch (const std::invalid_argument& error) {
+            spdlog::error("configuration error: {}", error.what());
+            return 2;
         }
-        // The run id keeps client order ids unique from one run to the next.
-        executor =
-            vanta::makeExecutor(hedge_config->orders_enabled, config.symbol, paper, broker.get(),
-                                std::to_string(vanta::systemClock().nowNanos()));
 
         recorder.setTickQueue(&ticks);
         hedger = std::make_unique<vanta::Hedger>(
-            config.symbol, *hedge_config, vanta::systemClock(), ticks, *executor,
+            config.symbol, *hedge_config, vanta::systemClock(), ticks, *trading.executor,
             [](const vanta::HedgeEvent& event) {
                 const auto* notice = std::get_if<vanta::ExecutionNotice>(&event);
                 if (notice != nullptr && notice->kind == vanta::ExecutionKind::kTradingDisabled) {
@@ -135,7 +123,7 @@ int main(int argc, char* argv[]) {
     if (hedger_thread.joinable()) {
         hedger_thread.join();
     }
-    const auto* paper_executor = dynamic_cast<const vanta::PaperExecutor*>(executor.get());
+    const auto* paper_executor = dynamic_cast<const vanta::PaperExecutor*>(trading.executor.get());
     if (paper_executor != nullptr && paper_executor->hasOutstandingOrder()) {
         spdlog::warn("an order was still unresolved at exit; check the Alpaca paper account");
     }
