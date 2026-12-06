@@ -43,14 +43,18 @@ AlpacaConfig loadAlpacaConfig(const EnvironmentLookup& lookup) {
     return config;
 }
 
-AlpacaConfig loadAlpacaConfigFromEnvironment() {
-    return loadAlpacaConfig([](std::string_view name) -> std::optional<std::string> {
+EnvironmentLookup processEnvironment() {
+    return [](std::string_view name) -> std::optional<std::string> {
         const char* value = std::getenv(std::string(name).c_str());
         if (value == nullptr) {
             return std::nullopt;
         }
         return std::string(value);
-    });
+    };
+}
+
+AlpacaConfig loadAlpacaConfigFromEnvironment() {
+    return loadAlpacaConfig(processEnvironment());
 }
 
 }  // namespace vanta

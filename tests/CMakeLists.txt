@@ -12,7 +12,8 @@ add_executable(
     tick_queue_test.cpp
     quote_test.cpp
     hedge_config_test.cpp
-    delta_tracker_test.cpp)
+    delta_tracker_test.cpp
+    hedger_test.cpp)
 target_include_directories(vanta_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vanta_tests PRIVATE vanta_hedge vanta_alpaca vanta_pricing
                                           nlohmann_json::nlohmann_json Catch2::Catch2WithMain)

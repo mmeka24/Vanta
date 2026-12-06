@@ -113,14 +113,15 @@ add_library(vanta_pricing STATIC src/pricing/black_scholes.cpp)
 target_include_directories(vanta_pricing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(vanta_pricing PUBLIC vanta_warnings vanta_sanitizers)
 
-add_library(vanta_hedge STATIC src/hedge/config.cpp src/hedge/delta_tracker.cpp)
+add_library(vanta_hedge STATIC src/hedge/config.cpp src/hedge/delta_tracker.cpp
+                               src/hedge/hedger.cpp)
 target_link_libraries(vanta_hedge PUBLIC vanta_alpaca vanta_pricing)
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(vanta_recorder src/recorder_main.cpp)
-target_link_libraries(vanta_recorder PRIVATE vanta_alpaca spdlog::spdlog)
+target_link_libraries(vanta_recorder PRIVATE vanta_hedge vanta_alpaca spdlog::spdlog)
 
 # ---------------------------------------------------------------------------
 # Tests
