@@ -7,9 +7,10 @@ not a trading strategy. Alpaca paper trading only.
 
 ## Status
 
-- Working: the market-data recorder (`vanta_recorder`) with 22 passing tests.
-- Next: the C++ Black-Scholes pricer, then live delta, rebalance rules, paper
-  orders and a P&L check. See `TASKS.md`.
+- Working: the market-data recorder (`vanta_recorder`) and C++ Black-Scholes
+  call pricer, with 26 passing tests.
+- Next: live delta, then rebalance rules, paper orders and a P&L check. See
+  `TASKS.md`.
 - `tools/hedge_sim.py` is the Python reference simulation used to check the math.
 
 More detail is in `ARCHITECTURE.md`.

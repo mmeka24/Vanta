@@ -69,17 +69,17 @@ Goal: a small, dependency-free pricer that matches `tools/hedge_sim.py`.
 
 Build:
 
-- [ ] `include/vanta/pricing/black_scholes.hpp`, `src/pricing/black_scholes.cpp`
-- [ ] `normalCdf`, `callPrice`, `callDelta`, `callGamma` as plain functions (r = 0)
-- [ ] Expiry handling: at or past expiry, price is intrinsic value and gamma is 0
-- [ ] Invalid input (non-positive price, strike or volatility) is rejected, not silently priced
+- [x] `include/vanta/pricing/black_scholes.hpp`, `src/pricing/black_scholes.cpp`
+- [x] `normalCdf`, `callPrice`, `callDelta`, `callGamma` as plain functions (r = 0)
+- [x] Expiry handling: at or past expiry, price is intrinsic value and gamma is 0
+- [x] Invalid input (non-positive price, strike or volatility) is rejected, not silently priced
 
 Tests:
 
-- [ ] Price, delta and gamma match values computed by `tools/hedge_sim.py` to 1e-9
-- [ ] Delta from the formula matches a finite-difference of price; gamma matches a finite-difference of delta
-- [ ] Delta is between 0 and 1, gamma is never negative
-- [ ] Deep in the money, deep out of the money, at the money and at expiry
+- [x] Price, delta and gamma match values computed by `tools/hedge_sim.py` to 1e-9
+- [x] Delta from the formula matches a finite-difference of price; gamma matches a finite-difference of delta
+- [x] Delta is between 0 and 1, gamma is never negative
+- [x] Deep in the money, deep out of the money, at the money and at expiry
 
 Acceptance: the default settings give a premium of about 3.43; all tests pass.
 
@@ -181,7 +181,7 @@ but not precision.
 
 ## V1 checklist
 
-- [ ] Pricer matches the Python reference
+- [x] Pricer matches the Python reference
 - [ ] Live delta logged without affecting recording
 - [ ] Rebalance decisions logged
 - [ ] Paper orders are off by default and limited by the risk check
@@ -199,4 +199,4 @@ but not precision.
 
 ## The next task
 
-Chunk 1.
+Chunk 2.
