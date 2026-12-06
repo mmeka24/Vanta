@@ -100,6 +100,7 @@ add_library(
     vanta_alpaca STATIC
     src/alpaca/config.cpp
     src/alpaca/protocol.cpp
+    src/alpaca/quote.cpp
     src/alpaca/recorder.cpp
     src/alpaca/ix_websocket.cpp)
 target_link_libraries(
