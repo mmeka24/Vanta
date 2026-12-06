@@ -23,6 +23,24 @@ TEST_CASE("items come out in the order they went in", "[queue]") {
     CHECK(queue.pop() == 3);
 }
 
+TEST_CASE("tryPush returns false instead of waiting when the queue is full", "[queue][try]") {
+    BoundedQueue<int> queue(2);
+    CHECK(queue.tryPush(1));
+    CHECK(queue.tryPush(2));
+    CHECK_FALSE(queue.tryPush(3));  // full: dropped, and we did not block
+
+    CHECK(queue.pop() == 1);
+    CHECK(queue.tryPush(4));  // room again
+    CHECK(queue.pop() == 2);
+    CHECK(queue.pop() == 4);
+}
+
+TEST_CASE("tryPush fails once the queue is closed", "[queue][try][close]") {
+    BoundedQueue<int> queue(2);
+    queue.close();
+    CHECK_FALSE(queue.tryPush(1));
+}
+
 TEST_CASE("zero capacity is rejected", "[queue]") {
     CHECK_THROWS_AS(BoundedQueue<int>(0), std::invalid_argument);
 }
