@@ -88,6 +88,7 @@ endif()
 # vanta_recording: the queue and the NDJSON file writer. No networking.
 # vanta_alpaca:    Alpaca config, protocol, WebSocket wrapper, recorder client.
 # vanta_pricing:   Standalone Black-Scholes price and Greeks.
+# vanta_hedge:     The delta hedger: its settings, delta tracking and thread.
 # ---------------------------------------------------------------------------
 add_library(vanta_recording STATIC src/recording/raw_recorder.cpp)
 target_include_directories(vanta_recording PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -111,6 +112,9 @@ target_link_libraries(
 add_library(vanta_pricing STATIC src/pricing/black_scholes.cpp)
 target_include_directories(vanta_pricing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(vanta_pricing PUBLIC vanta_warnings vanta_sanitizers)
+
+add_library(vanta_hedge STATIC src/hedge/config.cpp)
+target_link_libraries(vanta_hedge PUBLIC vanta_alpaca vanta_pricing)
 
 # ---------------------------------------------------------------------------
 # Executable

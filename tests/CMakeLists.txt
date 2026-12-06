@@ -10,10 +10,11 @@ add_executable(
     black_scholes_test.cpp
     utc_time_test.cpp
     tick_queue_test.cpp
-    quote_test.cpp)
+    quote_test.cpp
+    hedge_config_test.cpp)
 target_include_directories(vanta_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(vanta_tests PRIVATE vanta_alpaca vanta_pricing nlohmann_json::nlohmann_json
-                                          Catch2::Catch2WithMain)
+target_link_libraries(vanta_tests PRIVATE vanta_hedge vanta_alpaca vanta_pricing
+                                          nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 
 include(Catch)
 catch_discover_tests(vanta_tests)
