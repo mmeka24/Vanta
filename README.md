@@ -1,7 +1,8 @@
 # Vanta
 
-Vanta records live AAPL quotes and trades from Alpaca, and is being extended with
-an automatic delta hedger that rebalances shares against a short call option.
+Vanta records live quotes and trades for one stock (AAPL for now) from Alpaca, and
+is being extended with an automatic delta hedger that rebalances shares against a
+hypothetical short call option.
 It is a learning project about market data, options Greeks and hedging mechanics,
 not a trading strategy. Alpaca paper trading only.
 
