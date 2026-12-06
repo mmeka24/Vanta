@@ -176,29 +176,37 @@ void Hedger::decideAndAct(const DeltaReading& reading) {
     data_gap_ = false;
 }
 
-void Hedger::run() {
-    while (std::optional<Tick> tick = ticks_.pop()) {
-        reportNewDrops();
-        reportLinkChanges();
-        executor_.poll(context(), sink_);
+void Hedger::onTick(const Tick& tick) {
+    reportNewDrops();
+    reportLinkChanges();
+    executor_.poll(context(), sink_);
 
-        const QuoteParseResult parsed = parseQuotes(tick->payload, symbol_);
-        for (const QuoteReject reason : parsed.rejected) {
-            sink_(QuoteRejected{reason});
-        }
-        for (const Quote& quote : parsed.quotes) {
-            const auto result = tracker_.onQuote(quote);
-            if (const auto* reading = std::get_if<DeltaReading>(&result)) {
-                sink_(HedgeEvent{*reading});
-                decideAndAct(*reading);
-            } else {
-                sink_(HedgeEvent{std::get<QuoteSkipped>(result)});
-            }
+    const QuoteParseResult parsed = parseQuotes(tick.payload, symbol_);
+    for (const QuoteReject reason : parsed.rejected) {
+        sink_(QuoteRejected{reason});
+    }
+    for (const Quote& quote : parsed.quotes) {
+        const auto result = tracker_.onQuote(quote);
+        if (const auto* reading = std::get_if<DeltaReading>(&result)) {
+            sink_(HedgeEvent{*reading});
+            decideAndAct(*reading);
+        } else {
+            sink_(HedgeEvent{std::get<QuoteSkipped>(result)});
         }
     }
+}
+
+void Hedger::finish() {
     reportNewDrops();  // anything dropped after the last tick was read
     reportLinkChanges();
     executor_.poll(context(), sink_);
+}
+
+void Hedger::run() {
+    while (std::optional<Tick> tick = ticks_.pop()) {
+        onTick(*tick);
+    }
+    finish();
 }
 
 }  // namespace vanta

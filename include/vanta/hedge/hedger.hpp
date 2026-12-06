@@ -27,7 +27,13 @@ class Hedger {
     Hedger(std::string symbol, HedgeConfig config, const Clock& clock, TickQueue& ticks,
            Executor& executor, HedgeSink sink);
 
+    // Reads ticks until the queue is closed and empty, then finishes.
     void run();
+
+    // run() is just these two steps. Tests call them directly so they can move the
+    // clock between ticks.
+    void onTick(const Tick& tick);
+    void finish();
 
   private:
     void reportNewDrops();
