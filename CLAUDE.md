@@ -14,7 +14,8 @@ Before making changes, read:
 - Do not begin future chunks.
 - Avoid unrelated refactors or unnecessary abstractions.
 - Ask before materially changing the architecture.
-- V1 supports only AAPL equities and Alpaca paper trading.
+- V1 hedges one configured stock per run, using Alpaca paper trading only. AAPL is the default, and the code accepts only AAPL until Chunk 2 makes the ticker configurable.
+- No long calls, puts, or simultaneous tickers in V1.
 
 ## Architecture invariants
 
