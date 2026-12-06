@@ -74,7 +74,7 @@ Still to check by hand:
 
 - [ ] Record a real market-hours session and inspect the lines
 - [ ] Decide on fsync or document the accepted last-write-loss window
-- [ ] Watch CI pass
+- [x] Watch CI pass (it passes on main, including Linux and ThreadSanitizer)
 - [ ] Run `tools/live_check.sh` against real AAPL (IEX) during market hours. The test-stream run passed on 2026-12-05.
 
 ## Chunk 1 - Black-Scholes pricer in C++ (done)
@@ -135,48 +135,68 @@ Limits found while building it:
 - Checked on Alpaca's real test stream on 2026-12-05 with `tools/live_check.sh` (ticker FAKEPACA): 4 messages recorded, 4 deltas, nothing skipped, rejected or dropped, no credentials in the output. Quote times were a few milliseconds ahead of the local clock (negative age), which is the clock-skew limit above.
 - Not yet run on real IEX AAPL during market hours. Behavior at real message volume (queue pressure, dropped ticks) is untested, and real IEX quotes are assumed to use the same fields as the test stream.
 
-## Chunk 3 - Turn delta into a trade decision (log-only)
+## Chunk 3 - Turn delta into a trade decision (log-only) (done)
 
 Goal: one deterministic, easy-to-inspect decision, with no orders.
 
 Build:
 
-- [ ] A function taking target shares, shares held and the rebalance band and returning buy, sell or hold with a quantity
-- [ ] `target shares = round(call delta x 100 x contract count)` and `trade quantity = target shares - shares held`
-- [ ] With a five-share band: held 52, target 57 means hold. Held 52, target 58 means log `would buy 6`.
-- [ ] Each log line includes quote time, delta, current shares, target shares and the reason
-- [ ] A fake fill model with an explicit execution price for multi-tick demos
-- [ ] A log-only decision never changes the actual position. Keep what the system wanted to do separate from what it did.
+- [x] A function taking target shares, shares held and the rebalance band and returning buy, sell or hold with a quantity
+- [x] `target shares = round(call delta x 100 x contract count)` and `trade quantity = target shares - shares held`
+- [x] With a five-share band: held 52, target 57 means hold. Held 52, target 58 means log `would buy 6`.
+- [x] Each log line includes quote time, delta, current shares, target shares and the reason
+- [x] A fake fill model with an explicit execution price for multi-tick demos
+- [x] A log-only decision never changes the actual position. Keep what the system wanted to do separate from what it did.
 
 Done when:
 
-- [ ] A recorded or synthetic sequence gives predictable buy, sell and hold decisions, including at the exact band edge
-- [ ] Replaying the same sequence gives the same decisions and makes no broker calls
+- [x] A recorded or synthetic sequence gives predictable buy, sell and hold decisions, including at the exact band edge
+- [x] Replaying the same sequence gives the same decisions and makes no broker calls
 
-## Chunk 4 - Paper execution and uncertain orders
+Notes on Chunk 3:
+
+- Log-only mode keeps the actual position at zero, so every reading is compared against zero shares held and logs `would buy N` whenever the target is more than the band above zero. That is what the spec asks for, and it is noisy.
+- `FakeFillExecutor` (fills at an explicit price: the midpoint, or across the spread) is used in the tests. It is not wired into the binary.
+- The "no broker calls" check holds by construction: the log-only and fake-fill executors have no broker, and the replay tests build none.
+
+## Chunk 4 - Paper execution and uncertain orders (done except the manual paper session)
 
 Goal: place paper orders safely, including when the outcome is unclear.
 
 Build:
 
-- [ ] Paper execution is off by default and needs an explicit setting. The paper endpoint is enforced in code; any other base URL is rejected.
-- [ ] One outstanding hedge order at a time
-- [ ] Before submission, check symbol, data freshness, connection state, order size, projected position and whether the broker state is known
-- [ ] A fill updates position and cash. An acknowledgment only means the order was accepted.
-- [ ] Generate a unique client order ID before sending. After a timeout, use it to reconcile with the broker before any retry.
-- [ ] Handle partial fills and repeated fill updates so a repeated message cannot add shares twice
-- [ ] While an order is unresolved, do not stack new orders on the same target
-- [ ] Log every decision, rejection, order state change and fill
+- [x] Paper execution is off by default and needs an explicit setting. The paper endpoint is enforced in code; any other base URL is rejected.
+- [x] One outstanding hedge order at a time
+- [x] Before submission, check symbol, data freshness, connection state, order size, projected position and whether the broker state is known
+- [x] A fill updates position and cash. An acknowledgment only means the order was accepted.
+- [x] Generate a unique client order ID before sending. After a timeout, use it to reconcile with the broker before any retry.
+- [x] Handle partial fills and repeated fill updates so a repeated message cannot add shares twice
+- [x] While an order is unresolved, do not stack new orders on the same target
+- [x] Log every decision, rejection, order state change and fill
 
 Done when (fake broker, no network):
 
-- [ ] Disabled execution sends nothing
-- [ ] Risk rejections are logged
-- [ ] A partial fill is handled
-- [ ] A duplicate update does not double-count
-- [ ] A disconnect disables trading
-- [ ] A timeout after the broker accepted the order is reconciled, not retried blindly
+- [x] Disabled execution sends nothing
+- [x] Risk rejections are logged
+- [x] A partial fill is handled
+- [x] A duplicate update does not double-count
+- [x] A disconnect disables trading
+- [x] A timeout after the broker accepted the order is reconciled, not retried blindly
 - [ ] One manual paper session recorded: decision, submission, confirmed fill and resulting position
+
+To try it (paper keys, market hours): set the recorder and hedger variables from the README and also `VANTA_ORDERS_ENABLED=true`. Without that exact setting nothing is ever sent. The trading endpoint is the Alpaca paper endpoint and any other `VANTA_ALPACA_TRADING_URL` stops the program at startup.
+
+Limits found while building it:
+
+- The real broker and HTTP code have never talked to Alpaca. Request and reply shapes follow Alpaca's documentation and are tested against a fake transport and an HTTP server inside the test. The first real order is the manual paper session above.
+- Orders are day limit orders at the ask (buys) or bid (sells), rounded to the cent. There is no cancel. An order placed after hours stays open until the market opens, and an order unresolved for two minutes turns trading off for the rest of the run, so it needs a person.
+- A 401 or 403 both mean "keys refused" and turn trading off. Alpaca also uses 403 for insufficient buying power, so that case turns trading off too, on purpose.
+- The broker is only asked about an open order when a tick arrives, at most once a second, and once more at shutdown. In a quiet market an open order is not re-checked until the next tick.
+- Orders from an earlier run are not recovered after a restart; there is no persistence.
+- The position stays between 0 and the maximum, so there is no shorting. Market hours are not checked.
+- A decision that arrives while an order is open is logged and dropped, not queued. The next quote decides again.
+- A disconnect blocks orders while the link is down and for the first decision after it comes back, then trading resumes. Unknown or inconsistent broker state turns trading off for good.
+- The price shown for a partial fill is the whole-tick average of that piece. Cash is exact: it is the total filled value, not a sum of rounded pieces.
 
 ## Chunk 5 - Implied volatility input
 
@@ -237,8 +257,8 @@ the extra trading.
 
 - [x] Pricer matches the Python reference
 - [ ] Ticker is configurable and live delta is logged without affecting recording
-- [ ] Rebalance decisions logged in log-only mode
-- [ ] Paper orders are off by default, limited by the risk check, and safe after a timeout
+- [x] Rebalance decisions logged in log-only mode
+- [ ] Paper orders are off by default, limited by the risk check, and safe after a timeout (built and tested with a fake broker; one real paper order is still to do)
 - [ ] Every rejection, order change and fill is logged
 - [ ] Implied volatility with a visible fallback
 - [ ] Two P&L calculations reconcile and the band experiment is reported
@@ -256,4 +276,4 @@ model for simulated fills, gamma or vega hedging.
 
 ## The next task
 
-Chunk 3.
+Chunk 5. Also still open from Chunk 4: the manual paper session (needs market hours and your paper keys).
