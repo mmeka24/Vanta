@@ -59,10 +59,26 @@ TEST_CASE("a missing variable is named, and no values leak", "[alpaca][config][c
     }
 }
 
-TEST_CASE("only AAPL is accepted", "[alpaca][config]") {
+TEST_CASE("the ticker defaults to AAPL", "[alpaca][config]") {
     Environment environment = validEnvironment();
-    environment["VANTA_SYMBOL"] = "MSFT";
+    environment.erase("VANTA_SYMBOL");
 
-    CHECK_THROWS_WITH(vanta::loadAlpacaConfig(lookupIn(environment)),
-                      Equals("VANTA_SYMBOL must be AAPL"));
+    CHECK(vanta::loadAlpacaConfig(lookupIn(environment)).symbol == "AAPL");
+}
+
+TEST_CASE("other valid tickers are accepted", "[alpaca][config]") {
+    for (const char* ticker : {"MSFT", "BRK.B", "A"}) {
+        Environment environment = validEnvironment();
+        environment["VANTA_SYMBOL"] = ticker;
+        CHECK(vanta::loadAlpacaConfig(lookupIn(environment)).symbol == ticker);
+    }
+}
+
+TEST_CASE("an invalid ticker is rejected", "[alpaca][config]") {
+    for (const char* ticker : {"aapl", "AAPL ", "1ABC", ".AB", "AA PL", "TOOLONGTICKER", "AA;PL"}) {
+        Environment environment = validEnvironment();
+        environment["VANTA_SYMBOL"] = ticker;
+        CHECK_THROWS_WITH(vanta::loadAlpacaConfig(lookupIn(environment)),
+                          Equals("VANTA_SYMBOL is not a valid ticker"));
+    }
 }

@@ -1,11 +1,21 @@
 #include "vanta/alpaca/config.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
 
 namespace vanta {
 
 namespace {
+
+// Capital letters and dots (for classes like BRK.B), starting with a letter.
+bool isValidTicker(std::string_view ticker) {
+    if (ticker.empty() || ticker.size() > 10 || ticker.front() < 'A' || ticker.front() > 'Z') {
+        return false;
+    }
+    return std::all_of(ticker.begin(), ticker.end(),
+                       [](char c) { return (c >= 'A' && c <= 'Z') || c == '.'; });
+}
 
 std::string require(const EnvironmentLookup& lookup, std::string_view name) {
     std::optional<std::string> value = lookup(name);
@@ -23,10 +33,12 @@ AlpacaConfig loadAlpacaConfig(const EnvironmentLookup& lookup) {
     config.key_id = require(lookup, "APCA_API_KEY_ID");
     config.secret_key = require(lookup, "APCA_API_SECRET_KEY");
     config.feed = require(lookup, "VANTA_ALPACA_FEED");
-    config.symbol = require(lookup, "VANTA_SYMBOL");
 
-    if (config.symbol != "AAPL") {
-        throw std::runtime_error("VANTA_SYMBOL must be AAPL");
+    // The ticker is optional and defaults to AAPL.
+    const std::optional<std::string> symbol = lookup("VANTA_SYMBOL");
+    config.symbol = (symbol && !symbol->empty()) ? *symbol : "AAPL";
+    if (!isValidTicker(config.symbol)) {
+        throw std::runtime_error("VANTA_SYMBOL is not a valid ticker");
     }
     return config;
 }
