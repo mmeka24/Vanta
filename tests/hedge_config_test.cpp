@@ -59,6 +59,7 @@ TEST_CASE("the required settings load and the rest take defaults", "[hedge_confi
     CHECK(config.contracts == 1);
     CHECK_THAT(config.volatility, WithinAbs(0.30, 0.0));
     CHECK(config.max_quote_age_ns == 5'000'000'000);
+    CHECK(config.band_shares == 5);
 }
 
 TEST_CASE("optional settings override the defaults", "[hedge_config]") {
@@ -66,11 +67,13 @@ TEST_CASE("optional settings override the defaults", "[hedge_config]") {
     environment["VANTA_CONTRACTS"] = "3";
     environment["VANTA_VOLATILITY"] = "0.45";
     environment["VANTA_MAX_QUOTE_AGE_SECONDS"] = "10";
+    environment["VANTA_BAND_SHARES"] = "8";
     const vanta::HedgeConfig config = vanta::loadHedgeConfig(lookupIn(environment));
 
     CHECK(config.contracts == 3);
     CHECK_THAT(config.volatility, WithinAbs(0.45, 0.0));
     CHECK(config.max_quote_age_ns == 10'000'000'000);
+    CHECK(config.band_shares == 8);
 }
 
 TEST_CASE("the hedger is only requested when a strike is set", "[hedge_config]") {
@@ -112,6 +115,9 @@ TEST_CASE("an invalid setting is named and its value is not repeated", "[hedge_c
         {"VANTA_MAX_QUOTE_AGE_SECONDS", "0"},
         {"VANTA_MAX_QUOTE_AGE_SECONDS", "3601"},
         {"VANTA_MAX_QUOTE_AGE_SECONDS", "soon"},
+        {"VANTA_BAND_SHARES", "-1"},
+        {"VANTA_BAND_SHARES", "10001"},
+        {"VANTA_BAND_SHARES", "five"},
     };
     for (const auto& [name, value] : bad) {
         CAPTURE(name, value);

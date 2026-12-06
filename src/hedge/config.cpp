@@ -136,6 +136,14 @@ HedgeConfig loadHedgeConfig(const EnvironmentLookup& lookup) {
         config.max_quote_age_ns = static_cast<std::int64_t>(*value) * 1'000'000'000;
     }
 
+    if (const auto band = present(lookup, "VANTA_BAND_SHARES")) {
+        const auto value = parseWholeNumber(*band);
+        if (!value || *value < 0 || *value > 10000) {
+            invalid("VANTA_BAND_SHARES", "must be a whole number from 0 to 10000");
+        }
+        config.band_shares = *value;
+    }
+
     return config;
 }
 

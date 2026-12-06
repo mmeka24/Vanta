@@ -16,6 +16,7 @@ struct HedgeConfig {
     int contracts = 1;                              // one contract covers 100 shares
     double volatility = 0.30;                       // annualized, used to price and hedge
     std::int64_t max_quote_age_ns = 5'000'000'000;  // older quotes are stale
+    std::int64_t band_shares = 5;  // a gap this size or smaller is not worth trading
 };
 
 // True if the environment asks for the hedger (VANTA_STRIKE is set). Without it
@@ -28,6 +29,7 @@ bool hedgeRequested(const EnvironmentLookup& lookup);
 //   VANTA_CONTRACTS               optional, 1 to 1000 (default 1)
 //   VANTA_VOLATILITY              optional, annualized, above 0 and at most 5 (default 0.30)
 //   VANTA_MAX_QUOTE_AGE_SECONDS   optional, 1 to 3600 (default 5)
+//   VANTA_BAND_SHARES             optional, 0 to 10000 shares (default 5)
 // Throws std::runtime_error naming the variable that is missing or invalid. The
 // message never contains the value.
 HedgeConfig loadHedgeConfig(const EnvironmentLookup& lookup);
