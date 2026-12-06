@@ -33,6 +33,10 @@ credentials are replaced by a `redacted` line.
 
 ## What gets added
 
+Built so far (Chunk 2): the second queue, the quote parser, the delta tracker and
+the hedger thread, up to the logged delta. Everything after the delta is planned
+(Chunks 3 to 6). `vanta_recorder` starts the hedger only when `VANTA_STRIKE` is set.
+
 ```
                  +--> BoundedQueue (recorder) --> RawRecorder --> raw.ndjson
 tick (from socket)
@@ -122,5 +126,7 @@ With costs they differ by exactly the costs paid. A third number, the theoretica
 - The free IEX feed covers one exchange, so quotes and sizes are thin.
 - Paper fills do not model queue position or market impact.
 - One live session is one price path, so it cannot prove a hedge is good.
-- The code accepts only AAPL until Chunk 2 makes the ticker configurable. After
-  that it is one ticker per run; several tickers at once are not planned for v1.
+- One ticker per run (AAPL by default, set with `VANTA_SYMBOL`). Several tickers at
+  once are not planned for v1.
+- The hedger's delta logging has not been run against the live stream yet, and a
+  disconnect only shows up as quotes going stale until Chunk 4 adds a connection state.
