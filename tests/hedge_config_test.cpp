@@ -60,6 +60,10 @@ TEST_CASE("the required settings load and the rest take defaults", "[hedge_confi
     CHECK_THAT(config.volatility, WithinAbs(0.30, 0.0));
     CHECK(config.max_quote_age_ns == 5'000'000'000);
     CHECK(config.band_shares == 5);
+    CHECK_FALSE(config.orders_enabled);  // orders are off unless asked for
+    CHECK(config.max_order_shares == 100);
+    CHECK(config.max_position_shares == 100);
+    CHECK(config.trading_url == "https://paper-api.alpaca.markets");
 }
 
 TEST_CASE("optional settings override the defaults", "[hedge_config]") {
@@ -134,5 +138,65 @@ TEST_CASE("an invalid setting is named and its value is not repeated", "[hedge_c
                 CHECK_THAT(error.what(), !ContainsSubstring(value));
             }
         }
+    }
+}
+
+TEST_CASE("order limits default to one full hedge per contract", "[hedge_config][orders]") {
+    Environment environment = validEnvironment();
+    environment["VANTA_CONTRACTS"] = "3";
+    const vanta::HedgeConfig config = vanta::loadHedgeConfig(lookupIn(environment));
+    CHECK(config.max_order_shares == 300);
+    CHECK(config.max_position_shares == 300);
+}
+
+TEST_CASE("orders are enabled only by the exact word true", "[hedge_config][orders]") {
+    Environment environment = validEnvironment();
+    environment["VANTA_ORDERS_ENABLED"] = "true";
+    CHECK(vanta::loadHedgeConfig(lookupIn(environment)).orders_enabled);
+
+    environment["VANTA_ORDERS_ENABLED"] = "false";
+    CHECK_FALSE(vanta::loadHedgeConfig(lookupIn(environment)).orders_enabled);
+
+    for (const char* value : {"yes", "1", "TRUE", "True", "on", "enabled"}) {
+        CAPTURE(value);
+        environment["VANTA_ORDERS_ENABLED"] = value;
+        CHECK_THROWS_WITH(vanta::loadHedgeConfig(lookupIn(environment)),
+                          ContainsSubstring("VANTA_ORDERS_ENABLED"));
+    }
+}
+
+TEST_CASE("order limits can be set and are checked", "[hedge_config][orders]") {
+    Environment environment = validEnvironment();
+    environment["VANTA_MAX_ORDER_SHARES"] = "40";
+    environment["VANTA_MAX_POSITION_SHARES"] = "80";
+    const vanta::HedgeConfig config = vanta::loadHedgeConfig(lookupIn(environment));
+    CHECK(config.max_order_shares == 40);
+    CHECK(config.max_position_shares == 80);
+
+    for (const char* bad : {"0", "-5", "1000001", "lots"}) {
+        CAPTURE(bad);
+        Environment broken = validEnvironment();
+        broken["VANTA_MAX_ORDER_SHARES"] = bad;
+        CHECK_THROWS_WITH(vanta::loadHedgeConfig(lookupIn(broken)),
+                          ContainsSubstring("VANTA_MAX_ORDER_SHARES"));
+        Environment broken_position = validEnvironment();
+        broken_position["VANTA_MAX_POSITION_SHARES"] = bad;
+        CHECK_THROWS_WITH(vanta::loadHedgeConfig(lookupIn(broken_position)),
+                          ContainsSubstring("VANTA_MAX_POSITION_SHARES"));
+    }
+}
+
+TEST_CASE("only the paper trading endpoint is accepted", "[hedge_config][orders][paper]") {
+    Environment environment = validEnvironment();
+    environment["VANTA_ALPACA_TRADING_URL"] = "https://paper-api.alpaca.markets";
+    CHECK(vanta::loadHedgeConfig(lookupIn(environment)).trading_url ==
+          "https://paper-api.alpaca.markets");
+
+    for (const char* url : {"https://api.alpaca.markets", "http://paper-api.alpaca.markets",
+                            "https://paper-api.alpaca.markets.evil.example"}) {
+        CAPTURE(url);
+        environment["VANTA_ALPACA_TRADING_URL"] = url;
+        CHECK_THROWS_WITH(vanta::loadHedgeConfig(lookupIn(environment)),
+                          ContainsSubstring("VANTA_ALPACA_TRADING_URL"));
     }
 }

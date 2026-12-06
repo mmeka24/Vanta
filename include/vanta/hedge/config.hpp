@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "vanta/alpaca/config.hpp"
@@ -17,6 +18,12 @@ struct HedgeConfig {
     double volatility = 0.30;                       // annualized, used to price and hedge
     std::int64_t max_quote_age_ns = 5'000'000'000;  // older quotes are stale
     std::int64_t band_shares = 5;  // a gap this size or smaller is not worth trading
+
+    // Orders. Off unless asked for, and only ever to the Alpaca paper account.
+    bool orders_enabled = false;
+    std::int64_t max_order_shares = 100;     // largest single order
+    std::int64_t max_position_shares = 100;  // most shares held at once
+    std::string trading_url = "https://paper-api.alpaca.markets";
 };
 
 // True if the environment asks for the hedger (VANTA_STRIKE is set). Without it
@@ -30,6 +37,10 @@ bool hedgeRequested(const EnvironmentLookup& lookup);
 //   VANTA_VOLATILITY              optional, annualized, above 0 and at most 5 (default 0.30)
 //   VANTA_MAX_QUOTE_AGE_SECONDS   optional, 1 to 3600 (default 5)
 //   VANTA_BAND_SHARES             optional, 0 to 10000 shares (default 5)
+//   VANTA_ORDERS_ENABLED          optional, "true" or "false" (default false: decisions are only
+//   logged) VANTA_MAX_ORDER_SHARES        optional, 1 to 1000000 (default 100 per contract)
+//   VANTA_MAX_POSITION_SHARES     optional, 1 to 1000000 (default 100 per contract)
+//   VANTA_ALPACA_TRADING_URL      optional, must be the Alpaca paper endpoint (the default)
 // Throws std::runtime_error naming the variable that is missing or invalid. The
 // message never contains the value.
 HedgeConfig loadHedgeConfig(const EnvironmentLookup& lookup);

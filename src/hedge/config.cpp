@@ -6,7 +6,9 @@
 #include <stdexcept>
 #include <string>
 
+#include "vanta/alpaca/broker.hpp"
 #include "vanta/alpaca/quote.hpp"
+#include "vanta/hedge/decision.hpp"
 #include "vanta/utc_time.hpp"
 
 namespace vanta {
@@ -142,6 +144,40 @@ HedgeConfig loadHedgeConfig(const EnvironmentLookup& lookup) {
             invalid("VANTA_BAND_SHARES", "must be a whole number from 0 to 10000");
         }
         config.band_shares = *value;
+    }
+
+    // The default limits allow one full hedge: 100 shares per contract.
+    config.max_order_shares = static_cast<std::int64_t>(config.contracts) * kSharesPerContract;
+    config.max_position_shares = config.max_order_shares;
+    if (const auto limit = present(lookup, "VANTA_MAX_ORDER_SHARES")) {
+        const auto value = parseWholeNumber(*limit);
+        if (!value || *value < 1 || *value > 1'000'000) {
+            invalid("VANTA_MAX_ORDER_SHARES", "must be a whole number from 1 to 1000000");
+        }
+        config.max_order_shares = *value;
+    }
+    if (const auto limit = present(lookup, "VANTA_MAX_POSITION_SHARES")) {
+        const auto value = parseWholeNumber(*limit);
+        if (!value || *value < 1 || *value > 1'000'000) {
+            invalid("VANTA_MAX_POSITION_SHARES", "must be a whole number from 1 to 1000000");
+        }
+        config.max_position_shares = *value;
+    }
+
+    if (const auto enabled = present(lookup, "VANTA_ORDERS_ENABLED")) {
+        if (*enabled == "true") {
+            config.orders_enabled = true;
+        } else if (*enabled == "false") {
+            config.orders_enabled = false;
+        } else {
+            invalid("VANTA_ORDERS_ENABLED", "must be exactly true or false");
+        }
+    }
+    if (const auto url = present(lookup, "VANTA_ALPACA_TRADING_URL")) {
+        if (!isPaperBaseUrl(*url)) {
+            invalid("VANTA_ALPACA_TRADING_URL", "must be the Alpaca paper endpoint");
+        }
+        config.trading_url = *url;
     }
 
     return config;
