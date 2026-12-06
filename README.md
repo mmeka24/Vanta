@@ -1,17 +1,18 @@
 # Vanta
 
-Vanta records live quotes and trades for one stock (AAPL for now) from Alpaca, and
-is being extended with an automatic delta hedger that rebalances shares against a
-hypothetical short call option.
+Vanta records live quotes and trades for one stock (AAPL by default) from Alpaca,
+and is being extended with an automatic delta hedger that rebalances shares against
+a hypothetical short call option.
 It is a learning project about market data, options Greeks and hedging mechanics,
 not a trading strategy. Alpaca paper trading only.
 
 ## Status
 
-- Working: the market-data recorder (`vanta_recorder`) and C++ Black-Scholes
-  call pricer, with 26 passing tests.
-- Next: live delta, then rebalance rules, paper orders and a P&L check. See
-  `TASKS.md`.
+- Working: the market-data recorder (`vanta_recorder`), the C++ Black-Scholes
+  call pricer, and a hedger thread that turns live quotes into logged deltas. 76
+  tests pass. The hedger has not yet been run against the live stream.
+- No orders are placed yet. Next: rebalance decisions (log-only), then paper
+  orders, implied volatility and a P&L check. See `TASKS.md`.
 - `tools/hedge_sim.py` is the Python reference simulation used to check the math.
 
 More detail is in `ARCHITECTURE.md`.
@@ -38,7 +39,7 @@ APCA_API_KEY_ID
 APCA_API_SECRET_KEY
 VANTA_ALPACA_DATA_URL    # e.g. wss://stream.data.alpaca.markets/v2/iex
 VANTA_ALPACA_FEED        # iex
-VANTA_SYMBOL             # AAPL (the only symbol supported)
+VANTA_SYMBOL             # optional, defaults to AAPL; any ticker like MSFT or BRK.B
 ```
 
 Then:
@@ -49,6 +50,24 @@ Then:
 
 Quotes and trades only flow during market hours (9:30-16:00 Eastern, weekdays).
 Press Ctrl-C to stop. Recorded files are ignored by git.
+
+## Watch the hedger
+
+Add these to also run the hedger on the same stream. It models one short call on
+the configured ticker and logs the delta of each quote. It places no orders.
+
+```
+VANTA_STRIKE                  # required to turn the hedger on, e.g. 100 or 100.5
+VANTA_EXPIRATION              # required, UTC, e.g. 2026-12-18T21:00:00Z
+VANTA_CONTRACTS               # optional, 1 to 1000 (default 1)
+VANTA_VOLATILITY              # optional, annualized (default 0.30)
+VANTA_MAX_QUOTE_AGE_SECONDS   # optional, older quotes are skipped (default 5)
+```
+
+Each quote produces a log line such as
+`hedge: delta quote_time_ns=... age_ms=12.0 mid=100.0000 years_left=0.082192 delta=0.517151`.
+Quotes that are malformed, crossed, for another ticker, out of order, stale or
+after expiration are logged with a reason and never produce a delta.
 
 ## Run the Python reference
 
