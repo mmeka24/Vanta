@@ -102,7 +102,7 @@ std::string recordOnce(const std::filesystem::path& path, vanta::TickQueue* tick
     };
     SteppingClock clock(1000);
     vanta::RecorderOptions options{/*queue_capacity=*/2, /*initial_reconnect_delay=*/1ms,
-                                   /*maximum_reconnect_delay=*/2ms};
+                                   /*maximum_reconnect_delay=*/2ms, /*clock=*/nullptr};
     options.clock = &clock;
 
     vanta::AlpacaRecorder recorder(kConfig, path, factory, options);
@@ -152,7 +152,7 @@ TEST_CASE("recorder logs in, records quotes, and marks a reconnect gap", "[alpac
         return std::make_unique<FakeSocket>(alpaca);
     };
     const vanta::RecorderOptions fast{/*queue_capacity=*/2, /*initial_reconnect_delay=*/1ms,
-                                      /*maximum_reconnect_delay=*/2ms};
+                                      /*maximum_reconnect_delay=*/2ms, /*clock=*/nullptr};
 
     vanta::AlpacaRecorder recorder(kConfig, path, factory, fast);
     REQUIRE(recorder.isReady());
