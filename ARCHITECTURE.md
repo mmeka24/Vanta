@@ -2,9 +2,11 @@
 
 ## Goal
 
-Record live AAPL market data from Alpaca, and on top of it run an automatic
-delta hedger for a hypothetical short call. The hedger first logs what it would
-trade, then places Alpaca paper orders. See TASKS.md for the chunk order.
+Record live market data for one configured stock (AAPL by default) from Alpaca,
+and on top of it run an automatic delta hedger for one hypothetical short call
+per run. The strike, expiration and contract count come from configuration. The
+hedger first logs what it would trade, then places Alpaca paper orders. See
+TASKS.md for the chunk order.
 
 ## What exists today
 
@@ -53,8 +55,11 @@ tick (from socket)
 queue they would each get different ticks. So the recorder pushes every tick to
 both queues. The recorder's own push may block (that is its backpressure). The
 hedger's push never blocks: if the hedger falls behind, the tick is dropped and
-counted, and a dropped tick makes the hedger treat its data as stale. The
-recording must never slow down because of the hedger.
+counted. Because the queue is full at that moment, the stale flag cannot travel
+through it, so it is a separate signal (for example an atomic) that the hedger
+checks every loop. A dropped tick makes the hedger treat its data as stale and
+stop trading until fresh data arrives. The recording must never slow down
+because of the hedger.
 
 ### Threads
 
@@ -73,14 +78,23 @@ Black-Scholes with interest rate 0, no dividends, constant volatility. It return
 price, delta and gamma. `tools/hedge_sim.py` is the reference; the C++ tests
 compare against its numbers.
 
+The modeled call is fixed per run: ticker, strike, expiration, contract count,
+and an opening premium and opening volatility recorded at inception. Later
+volatility updates change the hedge target but never the premium collected.
+Expiration and quote freshness are measured with an injectable clock, so tests
+can advance time without waiting.
+
 Prices, cash, share counts and order prices are integers. The pricer is the one
 place that uses `double`, and only for the price and Greek math.
 
 ### Hedging rule
 
-Target shares = round(delta x position size). If the gap to the shares held is
-bigger than the band, trade the difference. Shares held change only when the
-broker confirms a fill.
+Target shares = round(delta x 100 x contract count). If the gap to the shares
+held is bigger than the band, trade the difference (with a five-share band, a gap
+of 5 is a hold and a gap of 6 is a trade). Shares held change only when the
+broker confirms a fill. In log-only mode the decision is logged but the actual
+position never changes. Only one hedge order is outstanding at a time, and after
+a timeout the order is reconciled by its client ID before any retry.
 
 ### P&L
 
@@ -108,4 +122,5 @@ With costs they differ by exactly the costs paid. A third number, the theoretica
 - The free IEX feed covers one exchange, so quotes and sizes are thin.
 - Paper fills do not model queue position or market impact.
 - One live session is one price path, so it cannot prove a hedge is good.
-- The recorder is AAPL only by design for v1.
+- The code accepts only AAPL until Chunk 2 makes the ticker configurable. After
+  that it is one ticker per run; several tickers at once are not planned for v1.
