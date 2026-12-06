@@ -101,6 +101,7 @@ add_library(
     vanta_alpaca STATIC
     src/alpaca/broker.cpp
     src/alpaca/config.cpp
+    src/alpaca/ix_http.cpp
     src/alpaca/protocol.cpp
     src/alpaca/quote.cpp
     src/alpaca/recorder.cpp

@@ -31,4 +31,8 @@ class IHttpTransport {
     virtual HttpResponse send(const HttpRequest& request) = 0;
 };
 
+// The real thing, built on IXWebSocket's HTTP client. It follows no redirects and
+// opens a fresh connection for every request.
+std::unique_ptr<IHttpTransport> makeIxHttpTransport();
+
 }  // namespace vanta
