@@ -75,7 +75,7 @@ Still to check by hand:
 - [ ] Record a real market-hours session and inspect the lines
 - [ ] Decide on fsync or document the accepted last-write-loss window
 - [ ] Watch CI pass
-- [ ] Run the hedger against the live stream and read its log lines against a real quote
+- [ ] Run `tools/live_check.sh` against real AAPL (IEX) during market hours. The test-stream run passed on 2026-12-05.
 
 ## Chunk 1 - Black-Scholes pricer in C++ (done)
 
@@ -94,7 +94,7 @@ Default inputs (stock 100, strike 100, 30 days, volatility 0.30) give a premium 
 3.43014 per share and a delta of 0.51715. For one 100-share contract that is a
 hedge target of 52 long shares.
 
-## Chunk 2 - Configurable ticker and delta from live quotes (done, not yet run live)
+## Chunk 2 - Configurable ticker and delta from live quotes (done; passed on Alpaca's test stream, real AAPL run pending)
 
 Goal: the hedger reads live quotes without disturbing the recorder, and logs delta
 for the configured ticker.
@@ -132,7 +132,8 @@ Limits found while building it:
 - A dropped tick is reported on the next reading, even if the dropped ticks came after that one. It is a cautious "the data has a gap" flag, not an exact position in the stream.
 - A disconnect is not signaled to the hedger. It only shows up as quotes going stale. Chunk 4 adds an explicit connection state.
 - Quote age compares the local clock with the exchange timestamp, so clock skew changes the age. A quote from the future is not rejected.
-- Only unit tests and a config smoke test have run. It has not been run against the live Alpaca stream, so the quote field names are still from Alpaca's documentation.
+- Checked on Alpaca's real test stream on 2026-12-05 with `tools/live_check.sh` (ticker FAKEPACA): 4 messages recorded, 4 deltas, nothing skipped, rejected or dropped, no credentials in the output. Quote times were a few milliseconds ahead of the local clock (negative age), which is the clock-skew limit above.
+- Not yet run on real IEX AAPL during market hours. Behavior at real message volume (queue pressure, dropped ticks) is untested, and real IEX quotes are assumed to use the same fields as the test stream.
 
 ## Chunk 3 - Turn delta into a trade decision (log-only)
 
