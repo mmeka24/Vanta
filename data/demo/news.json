@@ -1,0 +1,320 @@
+[
+ {
+  "id": 900000,
+  "headline": "Vantage Robotics to present at industrial automation conference next week",
+  "summary": "The company will discuss its warehouse product roadmap at the event.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-02",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:32:10.000Z",
+  "received_at": "2026-12-07T14:32:24.000Z"
+ },
+ {
+  "id": 900001,
+  "headline": "Vantage Robotics beats quarterly revenue estimates as warehouse orders surge",
+  "summary": "Revenue rose 31% from a year earlier, well ahead of analyst expectations.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-05",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:35:05.000Z",
+  "received_at": "2026-12-07T14:35:16.000Z"
+ },
+ {
+  "id": 900002,
+  "headline": "Vantage Robotics raises full-year guidance after record third quarter",
+  "summary": "Management now expects annual revenue growth above its prior forecast.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-06",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:36:20.000Z",
+  "received_at": "2026-12-07T14:36:34.000Z"
+ },
+ {
+  "id": 900003,
+  "headline": "Vantage Robotics beats quarterly revenue estimates as warehouse orders surge",
+  "summary": "Revenue rose 31% from a year earlier, well ahead of analyst expectations.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-07",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:37:30.000Z",
+  "received_at": "2026-12-07T14:37:44.000Z"
+ },
+ {
+  "id": 900004,
+  "headline": "Analysts upgrade Vantage Robotics, citing strong demand for warehouse automation",
+  "summary": "Two brokerages lifted their ratings and price targets after the results.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-09",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:39:15.000Z",
+  "received_at": "2026-12-07T14:39:41.000Z"
+ },
+ {
+  "id": 950000,
+  "headline": "Harbor Freight Lines reports weaker container volumes",
+  "summary": "Volumes fell 4% from a year earlier.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/other/story-12",
+  "symbols": [
+   "HFLX"
+  ],
+  "created_at": "2026-12-07T14:42:00.000Z",
+  "received_at": "2026-12-07T14:42:35.000Z"
+ },
+ {
+  "id": 900005,
+  "headline": "Vantage Robotics names new chief financial officer",
+  "summary": "The appointment takes effect at the start of next quarter.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-14",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:44:00.000Z",
+  "received_at": "2026-12-07T14:44:24.000Z"
+ },
+ {
+  "id": 900006,
+  "headline": "Vantage Robotics wins $400 million logistics contract with national retailer",
+  "summary": "The multi-year deal is the largest in the company's history.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-18",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:48:40.000Z",
+  "received_at": "2026-12-07T14:49:04.000Z"
+ },
+ {
+  "id": 900007,
+  "headline": "Vantage Robotics cuts costs, lifting margins above expectations",
+  "summary": "Operating margin improved as the company reduced component spending.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-22",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:52:30.000Z",
+  "received_at": "2026-12-07T14:52:40.000Z"
+ },
+ {
+  "id": 900008,
+  "headline": "Vantage Robotics schedules annual shareholder meeting for January",
+  "summary": "The meeting will be held online.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-24",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T14:54:10.000Z",
+  "received_at": "2026-12-07T14:54:16.000Z"
+ },
+ {
+  "id": 950001,
+  "headline": "Midday movers: automation, shipping and chip stocks in focus",
+  "summary": "A roundup of stocks moving in midday trading.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/other/story-27",
+  "symbols": [
+   "VNTA",
+   "HFLX",
+   "CHPX",
+   "RBTQ",
+   "LGSX",
+   "AUTM",
+   "WHSE"
+  ],
+  "created_at": "2026-12-07T14:57:00.000Z",
+  "received_at": "2026-12-07T14:57:36.000Z"
+ },
+ {
+  "id": 900009,
+  "headline": "Vantage Robotics recalls warehouse robots after safety incidents",
+  "summary": "The recall covers units sold over the past two years following reports of collisions.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-30",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:00:05.000Z",
+  "received_at": "2026-12-07T15:00:15.000Z"
+ },
+ {
+  "id": 900010,
+  "headline": "Regulators open probe into Vantage Robotics safety practices",
+  "summary": "The agency said it is investigating whether the company delayed reporting defects.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-31",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:01:10.000Z",
+  "received_at": "2026-12-07T15:01:35.000Z"
+ },
+ {
+  "id": 900011,
+  "headline": "Vantage Robotics recalls robots after incidents at customer warehouses",
+  "summary": "The recall covers units sold over the past two years.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-30",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:02:20.000Z",
+  "received_at": "2026-12-07T15:02:34.000Z"
+ },
+ {
+  "id": 900012,
+  "headline": "Vantage Robotics shares fall as recall costs could reach $120 million",
+  "summary": "Analysts warned the recall will weigh on profit for several quarters.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-34",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:04:00.000Z",
+  "received_at": "2026-12-07T15:04:39.000Z"
+ },
+ {
+  "id": 900013,
+  "headline": "Analyst downgrades Vantage Robotics and warns of lawsuit risk",
+  "summary": "The brokerage cut its rating to sell, citing liability concerns.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-37",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:07:30.000Z",
+  "received_at": "2026-12-07T15:08:09.000Z"
+ },
+ {
+  "id": 900014,
+  "headline": "Two large customers pause Vantage Robotics orders pending safety review",
+  "summary": "The customers said deliveries are on hold until the review is complete.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-41",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:11:15.000Z",
+  "received_at": "2026-12-07T15:11:34.000Z"
+ },
+ {
+  "id": 900015,
+  "headline": "Vantage Robotics says it is cooperating fully with regulators",
+  "summary": "The company said it has shared its incident records with the agency.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-45",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:15:00.000Z",
+  "received_at": "2026-12-07T15:15:05.000Z"
+ },
+ {
+  "id": 900016,
+  "headline": "Vantage Robotics profit outlook improves as recall costs come in below forecast",
+  "summary": "Management said margins should recover next quarter.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-49",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:19:30.000Z",
+  "received_at": "2026-12-07T15:19:47.000Z"
+ },
+ {
+  "id": 900017,
+  "headline": "Vantage Robotics software fix passes independent safety tests, boosting confidence",
+  "summary": "An outside lab confirmed the update resolves the collision fault.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-54",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:24:30.000Z",
+  "received_at": "2026-12-07T15:25:00.000Z"
+ },
+ {
+  "id": 900018,
+  "headline": "Vantage Robotics shares rebound after regulators clear the company",
+  "summary": "The agency said the company's corrective action was sufficient and closed its review.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-58",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:28:45.000Z",
+  "received_at": "2026-12-07T15:29:17.000Z"
+ },
+ {
+  "id": 900019,
+  "headline": "Vantage Robotics to hold investor call on Thursday",
+  "summary": "Executives will take questions on the recall and the outlook.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-62",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:32:00.000Z",
+  "received_at": "2026-12-07T15:32:13.000Z"
+ },
+ {
+  "id": 900020,
+  "headline": "Vantage Robotics shipments return to record levels as customers restore orders",
+  "summary": "Both customers confirmed deliveries have restarted.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-66",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:36:20.000Z",
+  "received_at": "2026-12-07T15:36:38.000Z"
+ },
+ {
+  "id": 900021,
+  "headline": "Vantage Robotics raises dividend after strong cash flow",
+  "summary": "The board approved a 10% increase in the quarterly payout.",
+  "source": "Demo Markets Feed",
+  "url": "https://example.com/synthetic/vnta/story-70",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:40:10.000Z",
+  "received_at": "2026-12-07T15:40:28.000Z"
+ },
+ {
+  "id": 900022,
+  "headline": "Vantage Robotics opens new service center in Ohio",
+  "summary": "The site will employ about 80 technicians.",
+  "source": "Synthetic Wire",
+  "url": "https://example.com/synthetic/vnta/story-76",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:46:00.000Z",
+  "received_at": "2026-12-07T15:46:20.000Z"
+ },
+ {
+  "id": 900023,
+  "headline": "Vantage Robotics growth outlook strong but supply delays remain a risk",
+  "summary": "Executives said demand is robust while warning that chip shortages could slow deliveries.",
+  "source": "Demo Business Daily",
+  "url": "https://example.com/synthetic/vnta/story-82",
+  "symbols": [
+   "VNTA"
+  ],
+  "created_at": "2026-12-07T15:52:30.000Z",
+  "received_at": "2026-12-07T15:52:59.000Z"
+ }
+]

@@ -43,19 +43,6 @@ class BoundedQueue {
         return true;
     }
 
-    // Like push(), but never waits. Returns false, and drops the item, if the
-    // queue is full or closed. For consumers that must never slow a producer.
-    bool tryPush(T item) {
-        std::unique_lock lock(mutex_);
-        if (closed_ || items_.size() >= capacity_) {
-            return false;
-        }
-        items_.push(std::move(item));
-        lock.unlock();
-        not_empty_.notify_one();
-        return true;
-    }
-
     std::optional<T> pop() {
         std::unique_lock lock(mutex_);
         not_empty_.wait(lock, [this] { return closed_ || !items_.empty(); });

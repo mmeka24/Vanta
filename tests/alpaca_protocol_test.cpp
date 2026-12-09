@@ -45,7 +45,6 @@ TEST_CASE("errors, wrong symbols, and bad JSON are rejected", "[alpaca][protocol
     CHECK(error.detail == "auth failed");
 
     CHECK(classifyMessage(R"([{"T":"q","S":"MSFT"}])", "AAPL").kind == AlpacaMessage::kError);
-    CHECK(classifyMessage(R"([{"T":"q","S":"MSFT"}])", "MSFT").kind == AlpacaMessage::kMarketData);
     CHECK(classifyMessage("not json", "AAPL").kind == AlpacaMessage::kMalformed);
     CHECK(classifyMessage(R"({"T":"q","S":"AAPL"})", "AAPL").kind == AlpacaMessage::kMalformed);
     CHECK(classifyMessage(R"([{"S":"AAPL"}])", "AAPL").kind == AlpacaMessage::kMalformed);

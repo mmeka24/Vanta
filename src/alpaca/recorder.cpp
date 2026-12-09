@@ -15,6 +15,11 @@ using namespace std::chrono_literals;
 
 namespace {
 
+std::int64_t nowNanos() {
+    const auto since_epoch = std::chrono::system_clock::now().time_since_epoch();
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(since_epoch).count();
+}
+
 // Sleeps in small steps so Ctrl-C is noticed quickly.
 void sleepUnlessStopped(std::chrono::milliseconds delay, const std::atomic<bool>& stop_requested) {
     const auto deadline = std::chrono::steady_clock::now() + delay;
@@ -65,10 +70,6 @@ AlpacaRecorder::AlpacaRecorder(AlpacaConfig config, const std::filesystem::path&
 
 bool AlpacaRecorder::isReady() const {
     return file_.isOpen();
-}
-
-void AlpacaRecorder::setTickQueue(TickQueue* ticks) {
-    ticks_ = ticks;
 }
 
 bool AlpacaRecorder::run(const std::atomic<bool>& stop_requested) {
@@ -156,9 +157,6 @@ bool AlpacaRecorder::recordOneConnection(const std::atomic<bool>& stop_requested
     }
 
     socket->stop();  // after this, no more callbacks arrive
-    if (ticks_ != nullptr) {
-        ticks_->markLinkDown();
-    }
 
     std::lock_guard lock(mutex_);
     return authenticated_;
@@ -206,21 +204,10 @@ void AlpacaRecorder::onMessage(IWebSocket& socket, std::string_view text) {
             break;
         case AlpacaMessage::kSubscribed:
             spdlog::info("subscribed to {} quotes and trades", config_.symbol);
-            if (ticks_ != nullptr) {
-                ticks_->markLinkUp();
-            }
             break;
-        case AlpacaMessage::kMarketData: {
-            // One arrival time, shared by the recording and the hedger's copy.
-            const std::int64_t arrival_ns = clock().nowNanos();
-            enqueue(std::string(text), arrival_ns);
-            // The recorder is always served first, and the hedger's copy never
-            // waits: a slow hedger loses ticks, the recording does not.
-            if (ticks_ != nullptr) {
-                ticks_->publish({arrival_ns, std::string(text)});
-            }
+        case AlpacaMessage::kMarketData:
+            enqueue(std::string(text));
             break;
-        }
         case AlpacaMessage::kControl:
             break;
         case AlpacaMessage::kError:
@@ -231,9 +218,9 @@ void AlpacaRecorder::onMessage(IWebSocket& socket, std::string_view text) {
     }
 }
 
-void AlpacaRecorder::enqueue(std::string payload, std::int64_t arrival_ns) {
+void AlpacaRecorder::enqueue(std::string payload) {
     // push() only fails once the queue is closed, which means the writer died.
-    if (!queue_.push({arrival_ns, std::move(payload)})) {
+    if (!queue_.push({nowNanos(), std::move(payload)})) {
         fail();
     }
 }
@@ -243,7 +230,7 @@ void AlpacaRecorder::enqueue(std::string payload, std::int64_t arrival_ns) {
 void AlpacaRecorder::enqueueStatus(std::string_view status, std::string_view reason) {
     const nlohmann::ordered_json line = {
         {"T", "vanta_status"}, {"status", status}, {"reason", reason}};
-    enqueue(line.dump(), clock().nowNanos());
+    enqueue(line.dump());
 }
 
 void AlpacaRecorder::endConnection() {

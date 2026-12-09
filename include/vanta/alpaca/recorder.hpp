@@ -11,9 +11,7 @@
 #include <string_view>
 
 #include "vanta/alpaca/config.hpp"
-#include "vanta/alpaca/tick_queue.hpp"
 #include "vanta/alpaca/websocket.hpp"
-#include "vanta/clock.hpp"
 #include "vanta/recording/bounded_queue.hpp"
 #include "vanta/recording/raw_recorder.hpp"
 
@@ -37,9 +35,6 @@ struct RecorderOptions {
     std::size_t queue_capacity = 1024;
     std::chrono::milliseconds initial_reconnect_delay{1000};
     std::chrono::milliseconds maximum_reconnect_delay{30000};
-    // Where arrival times come from. Null means the system clock. Tests pass a
-    // stepping clock so two runs write byte-identical files.
-    const Clock* clock = nullptr;
 };
 
 // Connects to Alpaca's market-data stream and appends every quote and trade
@@ -63,11 +58,6 @@ class AlpacaRecorder {
     // False if the output file could not be opened.
     bool isReady() const;
 
-    // Optional second consumer. Every market-data message is also published to
-    // this queue, without ever waiting on it. Call before run(); the queue must
-    // outlive run().
-    void setTickQueue(TickQueue* ticks);
-
     // Records until stop_requested becomes true. Returns false on a fatal error
     // (for example, the file could not be written).
     bool run(const std::atomic<bool>& stop_requested);
@@ -83,11 +73,7 @@ class AlpacaRecorder {
     void onSocketEvent(IWebSocket& socket, const WebSocketEvent& event);
     void onMessage(IWebSocket& socket, std::string_view text);
 
-    const Clock& clock() const {
-        return options_.clock != nullptr ? *options_.clock : systemClock();
-    }
-
-    void enqueue(std::string payload, std::int64_t arrival_ns);
+    void enqueue(std::string payload);
     void enqueueStatus(std::string_view status, std::string_view reason);
 
     void endConnection();
@@ -98,8 +84,7 @@ class AlpacaRecorder {
     WebSocketFactory socket_factory_;
     RecorderOptions options_;
     BoundedQueue<Incoming> queue_;
-    RawRecorder file_;            // used only by the writer thread while run() is active
-    TickQueue* ticks_ = nullptr;  // set before run(); read by the socket thread
+    RawRecorder file_;  // used only by the writer thread while run() is active
 
     // Shared between the socket thread and run().
     std::mutex mutex_;

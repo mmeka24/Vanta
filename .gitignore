@@ -1,54 +1,12 @@
-# ---------------------------------------------------------------------------
-# Build output
-# ---------------------------------------------------------------------------
 build/
-cmake-build-*/
-out/
-CMakeUserPresets.json
-compile_commands.json
-.cache/
-.ccls-cache/
-
-# vcpkg manifest-mode install tree
-vcpkg_installed/
-
-# ---------------------------------------------------------------------------
-# Credentials — never commit these
-# ---------------------------------------------------------------------------
+__pycache__/
+report.html
+*.pyc
+data/raw.ndjson
+data/*
+!data/demo/
+!data/demo/**
 .env
 .env.*
-!.env.example
-*.pem
-*.key
-secrets/
-config/secrets*
-config/*.local.*
-
-# ---------------------------------------------------------------------------
-# Logs and recorded market data
-#
-# raw.ndjson and decisions.ndjson are session output, not source. Small
-# sanitized replay fixtures under tests/fixtures/ are exempt below.
-# ---------------------------------------------------------------------------
-*.log
-logs/
-data/*
-!data/.gitkeep
-*.ndjson
-!tests/fixtures/**/*.ndjson
-
-# Generated reports
-tools/reports/output/
-
-# ---------------------------------------------------------------------------
-# Editor and OS
-# ---------------------------------------------------------------------------
-.DS_Store
-.vscode/
-.idea/
-*.swp
-
-# Python (tools/hedge_sim.py)
-__pycache__/
-*.pyc
-pnl_histogram.png
+.vanta_env
+.venv/

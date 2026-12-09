@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(
     vanta
     VERSION 0.1.0
-    DESCRIPTION "Vanta: Alpaca market-data recorder and paper delta-hedger"
+    DESCRIPTION "Vanta: market-data recorder"
     LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -87,8 +87,6 @@ endif()
 #
 # vanta_recording: the queue and the NDJSON file writer. No networking.
 # vanta_alpaca:    Alpaca config, protocol, WebSocket wrapper, recorder client.
-# vanta_pricing:   Standalone Black-Scholes price and Greeks.
-# vanta_hedge:     The delta hedger: its settings, delta tracking and thread.
 # ---------------------------------------------------------------------------
 add_library(vanta_recording STATIC src/recording/raw_recorder.cpp)
 target_include_directories(vanta_recording PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -99,11 +97,8 @@ target_link_libraries(
 
 add_library(
     vanta_alpaca STATIC
-    src/alpaca/broker.cpp
     src/alpaca/config.cpp
-    src/alpaca/ix_http.cpp
     src/alpaca/protocol.cpp
-    src/alpaca/quote.cpp
     src/alpaca/recorder.cpp
     src/alpaca/ix_websocket.cpp)
 target_link_libraries(
@@ -111,20 +106,12 @@ target_link_libraries(
     PUBLIC vanta_recording
     PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog ixwebsocket::ixwebsocket)
 
-add_library(vanta_pricing STATIC src/pricing/black_scholes.cpp)
-target_include_directories(vanta_pricing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(vanta_pricing PUBLIC vanta_warnings vanta_sanitizers)
-
-add_library(vanta_hedge STATIC src/hedge/config.cpp src/hedge/decision.cpp src/hedge/executor.cpp
-                               src/hedge/delta_tracker.cpp
-                               src/hedge/hedger.cpp src/hedge/paper_executor.cpp src/hedge/risk.cpp src/hedge/trading.cpp)
-target_link_libraries(vanta_hedge PUBLIC vanta_alpaca vanta_pricing)
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(vanta_recorder src/recorder_main.cpp)
-target_link_libraries(vanta_recorder PRIVATE vanta_hedge vanta_alpaca spdlog::spdlog)
+target_link_libraries(vanta_recorder PRIVATE vanta_alpaca spdlog::spdlog)
 
 # ---------------------------------------------------------------------------
 # Tests
