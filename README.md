@@ -1,4 +1,4 @@
-# Vanta (minimal)
+# Vanta
 
 A small research engine for evaluating financial-news sentiment against a passive stock holding strategy. No real orders, options, hedging, database, or web framework.
 
